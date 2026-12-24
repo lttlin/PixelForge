@@ -111,6 +111,10 @@ async function locales() {
     )
     for (const [key, value] of actual) assert.equal(value, dict[key])
     assert.equal(await page.getAttribute('#brush', 'aria-label'), dict.brush)
+    assert.equal(
+      await page.getAttribute('#frameTools', 'aria-label'),
+      dict.timeline + ' · ' + dict.frameTools,
+    )
     assert.equal(await page.getAttribute('#canvas', 'aria-label'), dict.canvas.replaceAll('{n}', '48'))
     await page.reload()
     await page.waitForSelector('#drawing[style]')

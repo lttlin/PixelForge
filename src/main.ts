@@ -49,7 +49,7 @@ const btn = (id: string) => $<HTMLButtonElement>(id)
 const pressed = (el: HTMLElement, active: boolean) => el.setAttribute('aria-pressed', String(active))
 function hint(element: HTMLElement, key: Key, args?: Record<string, string | number>) {
   const name = t(key, args)
-  element.setAttribute('aria-label', name)
+  element.setAttribute('aria-label', key === 'frameTools' ? t('timeline') + ' · ' + name : name)
   element.title =
     name + (shortcuts[key] ? ' (' + (key === 'play' ? t('space') : shortcuts[key]) + ')' : '')
 }
