@@ -2,6 +2,8 @@
 
 PixelForge requires no API keys to run locally. Keep secrets outside the project directory. Anything placed in browser code, public assets or a client build may be visible to others.
 
+Vite is configured to skip `.env` files and to expose no prefixed environment variables to the client. The production build publishes only the static files listed in `vite.config.ts` from `public/`. Keep local files out of this folder, including during development.
+
 Prefer a built-in sprite and its seed when reporting an issue. Exported projects and sprite sheets include your artwork. Inspect them before sharing.
 
 ## Reporting a problem
@@ -11,6 +13,8 @@ For sensitive findings, use **Security → Report a vulnerability** if available
 ## 安全与隐私
 
 PixelForge 在本地运行无需 API 密钥。请把密钥保存在项目目录以外。浏览器代码、公开素材和前端构建文件中的信息可能对他人可见。
+
+Vite 跳过 `.env` 文件，也不向前端暴露带前缀的环境变量。生产构建只从 `public/` 发布 `vite.config.ts` 中列出的静态文件。开发时也请勿把本机私有文件放入该目录。
 
 反馈问题时请优先使用内置素材和种子值。导出的工程和精灵图包含你的作品，分享前请检查。
 
