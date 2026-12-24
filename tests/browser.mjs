@@ -166,7 +166,7 @@ async function take(page, id) {
   await download.saveAs(path)
   return { name, bytes: await readFile(path) }
 }
-function assertPixels(png, frames, colors) {
+function assertPixels(png, frames, colors, expectTransparency = true) {
   assert.equal(png.width, frames.length * 48)
   assert.equal(png.height, 48)
   let transparent = 0,
@@ -181,7 +181,8 @@ function assertPixels(png, frames, colors) {
       else transparent++
     }
   }
-  assert.ok(transparent && opaque)
+  assert.equal(transparent > 0, expectTransparency)
+  assert.ok(opaque > 0)
 }
 
 async function desktop() {
@@ -380,6 +381,85 @@ async function desktop() {
   )
 }
 
+async function sheets() {
+  const page = await open()
+  await page.click('[data-kind="crystal"]')
+  const before = await state(page)
+  const importFile = async (bytes, name = 'personal-example.png') => {
+    const picker = page.waitForEvent('filechooser')
+    await page.click('#openProject')
+    await (
+      await picker
+    ).setFiles({
+      name,
+      mimeType: name.endsWith('.png') ? 'image/png' : 'application/octet-stream',
+      buffer: bytes,
+    })
+    await page.waitForFunction(() => !document.getElementById('openProject').disabled)
+  }
+  const traffic = []
+  page.on('request', (req) => {
+    if (/^https?:/.test(req.url())) traffic.push(req.url())
+  })
+  for (const name of ['tree-4820', 'chest-1208', 'crystal-9086', 'tile-3360']) {
+    const original = await readFile('examples/pixelforge-' + name + '-sheet.png')
+    await importFile(original)
+    const loaded = await state(page)
+    assert.equal(loaded.source, 'png')
+    assert.equal(loaded.fps, before.fps)
+    assert.equal(loaded.frames.length, 6)
+    assert.equal(await page.textContent('#name'), dictionaries.en.pngName)
+    assertPixels(PNG.sync.read(original), loaded.frames, loaded.colors, name !== 'tile-3360')
+    const output = await take(page, 'sheet')
+    assert.equal(output.name, 'pixelforge-import-sheet.png')
+    assert.deepEqual(PNG.sync.read(output.bytes).data, PNG.sync.read(original).data)
+    await page.click('#undo')
+    assert.deepEqual(await state(page), before)
+  }
+  const fake = new PNG({ width: 48, height: 48 })
+  fake.data.fill(0)
+  fake.data[3] = 40
+  const semiTransparent = PNG.sync.write(fake)
+  for (let i = 0; i < 25; i++) fake.data.writeUInt32BE(0xff + i * 256, i * 4)
+  for (const [key, data] of [
+    ['pngSize', Buffer.alloc(2 * 1024 * 1024 + 1)],
+    ['pngFormat', Buffer.from('invalid PNG')],
+    ['pngPixels', PNG.sync.write(new PNG({ width: 47, height: 48, fill: true }))],
+    ['pngColors', PNG.sync.write(fake)],
+    ['pngAlpha', semiTransparent],
+  ]) {
+    await importFile(data)
+    await page.waitForFunction(
+      (text) => document.getElementById('toast').textContent === text,
+      dictionaries.en[key],
+    )
+    assert.deepEqual(await state(page), before)
+  }
+  const single = await take(page, 'single')
+  await importFile(single.bytes)
+  const one = await state(page)
+  assert.equal(one.frames.length, 1)
+  assertPixels(PNG.sync.read(single.bytes), one.frames, one.colors)
+  await page.click('#duplicate')
+  assert.equal((await state(page)).frames.length, 2)
+  const edited = await take(page, 'project')
+  const info = JSON.parse((await take(page, 'data')).bytes.toString())
+  assert.equal(info.source, 'png')
+  assert.equal(info.image, 'pixelforge-import-sheet.png')
+  assert.doesNotMatch(edited.bytes.toString(), /personal-example/)
+  const saved = await state(page)
+  await page.click('[data-kind="tree"]')
+  await importFile(edited.bytes, edited.name)
+  assert.deepEqual(await state(page), saved)
+  assert.deepEqual(traffic, [])
+  await page.reload()
+  await page.waitForSelector('#drawing[style]')
+  assert.equal(await page.textContent('#name'), dictionaries.en.pngName)
+  assert.deepEqual(await state(page), saved)
+  await page.context().close()
+  console.log('✓ PNG sheet import, exact round trips, errors, undo, duplication, project and reload')
+}
+
 async function touch() {
   const page = await open({
     hasTouch: true,
@@ -426,6 +506,7 @@ try {
     headless: true,
   })
   await desktop()
+  await sheets()
   await touch()
   await locales()
   assert.deepEqual(errors, [])

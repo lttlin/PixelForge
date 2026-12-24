@@ -88,8 +88,15 @@
   "exportError": "No se pudo exportar. Vuelve a intentarlo.",
   "exported": "Descarga iniciada",
   "space": "Espacio",
-  "openProject": "Abrir proyecto",
+  "openProject": "Abrir proyecto u hoja PNG",
+  "pngName": "PNG importado",
+  "pngOpened": "Se importaron {n} fotogramas. Puedes deshacer la acción.",
+  "pngSize": "Elige un PNG de hasta 2 MiB.",
+  "pngPixels": "Usa una fila de 1 a 24 fotogramas de 48 × 48 píxeles.",
+  "pngColors": "Usa como máximo 24 colores opacos en toda la hoja.",
+  "pngAlpha": "Los píxeles deben ser totalmente transparentes u opacos.",
+  "pngFormat": "Elige un PNG estático válido de hasta 8 bits por canal.",
+  "projectError": "Elige un proyecto .pixelforge o una hoja PNG válida.",
   "project": "Proyecto editable",
-  "projectError": "No se puede abrir. Elige un proyecto .pixelforge válido.",
   "opened": "Proyecto abierto. Deshaz para recuperar el trabajo anterior."
 }

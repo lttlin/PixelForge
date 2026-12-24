@@ -88,8 +88,15 @@
   "exportError": "匯出失敗，請再試一次。",
   "exported": "已開始下載",
   "space": "空白鍵",
-  "openProject": "開啟專案",
+  "openProject": "開啟專案或 PNG 精靈圖",
+  "pngName": "匯入的 PNG",
+  "pngOpened": "已匯入 {n} 幀。可復原以回到原作。",
+  "pngSize": "請選擇不超過 2 MiB 的 PNG。",
+  "pngPixels": "請將 1–24 幀橫排，每幀為 48 × 48 像素。",
+  "pngColors": "所有幀合計最多可使用 24 種不透明顏色。",
+  "pngAlpha": "像素須為完全透明或完全不透明。",
+  "pngFormat": "請選擇有效的靜態 PNG，每個色彩通道最多 8 位元。",
+  "projectError": "請選擇有效的 .pixelforge 專案或 PNG 精靈圖。",
   "project": "可編輯專案",
-  "projectError": "無法開啟此檔案，請選擇有效的 .pixelforge 專案。",
   "opened": "已開啟專案，可復原至上一份作品。"
 }

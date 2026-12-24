@@ -88,8 +88,15 @@
   "exportError": "导出失败，请重试。",
   "exported": "已开始下载",
   "space": "空格",
-  "openProject": "打开工程",
+  "openProject": "打开工程或 PNG 精灵图",
+  "pngName": "导入的 PNG",
+  "pngOpened": "已导入 {n} 帧。可撤销恢复原作。",
+  "pngSize": "请选择不超过 2 MiB 的 PNG。",
+  "pngPixels": "请横排 1–24 帧，每帧为 48 × 48 像素。",
+  "pngColors": "所有帧合计最多使用 24 种不透明颜色。",
+  "pngAlpha": "仅支持完全透明或完全不透明的像素。",
+  "pngFormat": "请选择有效的静态 PNG，每个颜色通道最多 8 位。",
+  "projectError": "请选择有效的 .pixelforge 工程或 PNG 精灵图。",
   "project": "可编辑工程",
-  "projectError": "无法打开此文件，请选择有效的 .pixelforge 工程。",
   "opened": "工程已打开，可撤销恢复上一个作品。"
 }

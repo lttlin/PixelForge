@@ -88,8 +88,15 @@
   "exportError": "Export failed. Please try again.",
   "exported": "Download started",
   "space": "Space",
-  "openProject": "Open project",
+  "openProject": "Open project or PNG sheet",
+  "pngName": "Imported PNG",
+  "pngOpened": "PNG imported with a frame count of {n}. Undo to restore your work.",
+  "pngSize": "Choose a PNG up to 2 MiB.",
+  "pngPixels": "Use one row of 1–24 frames, each 48 × 48 pixels.",
+  "pngColors": "Use at most 24 opaque colors across all frames.",
+  "pngAlpha": "Pixels must be fully transparent or opaque.",
+  "pngFormat": "Choose a valid still PNG with up to 8 bits per channel.",
+  "projectError": "Choose a valid .pixelforge project or PNG sheet.",
   "project": "Editable project",
-  "projectError": "Cannot open this file. Choose a valid .pixelforge project.",
   "opened": "Project opened. Undo to restore the previous work."
 }

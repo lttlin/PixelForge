@@ -3,6 +3,7 @@ dist/
 output/
 .playwright-cli/
 .env*
+*.pixelforge
 .DS_Store
 *.log
 *.tsbuildinfo

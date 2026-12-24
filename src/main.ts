@@ -18,6 +18,7 @@ import {
   type Project,
 } from './project.ts'
 import { download, paint, png } from './render.ts'
+import { openSheet, SheetError } from './sheet.ts'
 import { $, all, exportsList, icon, mount, shortcuts, tools, type Tool } from './view.ts'
 import { attachCanvas } from './canvas.ts'
 
@@ -139,7 +140,7 @@ for (const kind of KINDS) {
   const el = document.querySelector<HTMLButtonElement>('[data-kind="' + kind + '"]')!
   paint(el.querySelector('canvas')!, [generate(kind, DEFAULT_SEED)[0]], palette(0))
   el.onclick = () => {
-    if (kind !== project.kind) loadExample(kind, project.seed)
+    if (project.source === 'png' || kind !== project.kind) loadExample(kind, project.seed)
   }
 }
 $('seedForm').onsubmit = (e) => {
@@ -369,8 +370,8 @@ function exportInfo() {
   $('dataInfo').textContent = 'JSON · ' + project.fps + ' FPS'
 }
 function render(keepPreview = false) {
-  $('name').textContent = t((project.kind + 'Name') as Key)
-  all('[data-kind]').forEach((el) => pressed(el, el.dataset.kind === project.kind))
+  $('name').textContent = t(project.source === 'png' ? 'pngName' : ((project.kind + 'Name') as Key))
+  all('[data-kind]').forEach((el) => pressed(el, !project.source && el.dataset.kind === project.kind))
   btn('undo').disabled = !history.past.length
   btn('redo').disabled = !history.future.length
   pressed($('tilePreview'), tiled)
@@ -460,19 +461,24 @@ $('openProject').onclick = () => input('projectFile').click()
 input('projectFile').onchange = async () => {
   const file = input('projectFile').files?.[0]
   input('projectFile').value = ''
-  if (!file) return
+  if (!file || btn('openProject').disabled) return
+  const isPng = file.type === 'image/png' || /\.png$/i.test(file.name)
+  btn('openProject').disabled = true
   try {
-    if (file.size > 300000) throw new Error('projectError')
-    const imported = readProject(await file.text())
+    if (!isPng && file.size > 300000) throw new Error('projectError')
+    const imported = isPng ? await openSheet(file, project) : readProject(await file.text())
     change(() => {
       project = imported
       batch = 0
       input('seed').value = String(project.seed)
       tiled = project.kind === 'tile'
     })
-    notify('opened')
-  } catch {
-    notify('projectError')
+    if (saved) notify(isPng ? 'pngOpened' : 'opened', { n: imported.frames.length })
+    else notify('saveError')
+  } catch (error) {
+    notify(error instanceof SheetError ? error.key : isPng ? 'pngFormat' : 'projectError')
+  } finally {
+    btn('openProject').disabled = false
   }
 }
 const frameDialog = $<HTMLDialogElement>('frameDialog')

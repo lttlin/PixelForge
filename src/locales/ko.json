@@ -88,8 +88,15 @@
   "exportError": "내보내지 못했습니다. 다시 시도하세요.",
   "exported": "다운로드를 시작했습니다",
   "space": "스페이스",
-  "openProject": "프로젝트 열기",
+  "openProject": "프로젝트 또는 PNG 시트 열기",
+  "pngName": "가져온 PNG",
+  "pngOpened": "{n}프레임을 가져왔습니다. 실행 취소로 이전 작업을 복원할 수 있습니다.",
+  "pngSize": "2 MiB 이하의 PNG를 선택하세요.",
+  "pngPixels": "48 × 48픽셀 프레임을 한 줄에 1~24개 배치하세요.",
+  "pngColors": "전체 프레임에서 불투명한 색은 최대 24개까지 사용할 수 있습니다.",
+  "pngAlpha": "완전히 투명하거나 불투명한 픽셀만 사용할 수 있습니다.",
+  "pngFormat": "채널당 8비트 이하의 올바른 정적 PNG를 선택하세요.",
+  "projectError": "올바른 .pixelforge 프로젝트 또는 PNG 시트를 선택하세요.",
   "project": "편집용 프로젝트",
-  "projectError": "유효한 .pixelforge 프로젝트 파일을 선택하세요.",
   "opened": "프로젝트를 열었습니다. 실행 취소하면 이전 작업으로 돌아갑니다."
 }

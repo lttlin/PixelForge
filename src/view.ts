@@ -150,7 +150,7 @@ export function mount() {
       ${divider}
       <div class="identity"><strong id="name"></strong><span id="status">${icon('saved')}<span></span></span></div>
       <div class="spacer"></div>
-      <input type="file" id="projectFile" accept=".pixelforge" hidden>
+      <input type="file" id="projectFile" accept=".pixelforge,.png,image/png" hidden>
       ${button('openProject')}
       ${button('shortcuts')}
       <label class="language select">${icon('language')}<span id="languageName"></span>${icon('down')}

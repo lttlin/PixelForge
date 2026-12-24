@@ -29,6 +29,14 @@ The browser keeps one autosaved project per origin. Generating, changing asset t
 
 Click **Timeline** or press **F** for frame tools. Flip or rotate the selected frame without changing its palette. Move the frame earlier or later, or reverse the entire sequence. Each action is one undo step. **Ping-pong loop** turns frames 1, 2, 3, 4 into 1, 2, 3, 4, 3, 2. The return frames are editable copies. Start with 3–13 frames to stay within the 24-frame limit.
 
+### Edit an existing PNG
+
+Use the **folder** button to open a single 48 × 48 PNG or one horizontal strip of 1–24 frames with no margins or gaps. Try the [six-frame chest](examples/pixelforge-chest-1208-sheet.png). Each frame becomes editable. Playback continues at the editor's current FPS because a still PNG carries no frame timing. Undo returns to the previous project.
+
+Use a static PNG up to 2 MiB with at most 8 bits per channel. The entire strip can have 24 opaque colors plus full transparency. The editor rejects partial alpha, extra colors, incompatible dimensions and animated PNGs before replacing your work. Matching colors share a palette index. Unused slots get default colors. Save a `.pixelforge` file to preserve palette order, unused colors and timing.
+
+Only decoded pixels enter the sprite. The source filename, metadata and hidden colors behind fully transparent pixels stay out. Exports use `pixelforge-import`. The frame JSON marks the source as `png` and omits generator parameters. Selecting a generator preset starts a new sprite, which you can undo.
+
 ### Export formats
 
 | Menu item | Output |

@@ -2,6 +2,7 @@ import { DEFAULT_SEED, generate, KINDS, MAX_SEED, palette, SIZE, type Kind, type
 
 export const MAX_FRAMES = 24
 export interface Project {
+  source?: 'png'
   kind: Kind
   seed: number
   colors: string[]
@@ -65,6 +66,7 @@ export function readProject(text: string): Project {
   const p = JSON.parse(text)
   if (
     p.version !== 1 ||
+    (p.source !== undefined && p.source !== 'png') ||
     !KINDS.includes(p.kind) ||
     !within(p.seed, 0, MAX_SEED) ||
     !within(p.fps, 1, 24) ||
@@ -81,18 +83,27 @@ export function readProject(text: string): Project {
     throw new Error('invalidProject')
   }
   const { kind, seed, colors, current, fps } = p
-  return { kind, seed, colors, current, fps, frames: p.frames.map((f: number[]) => Uint8Array.from(f)) }
+  const project: Project = {
+    kind,
+    seed,
+    colors,
+    current,
+    fps,
+    frames: p.frames.map((f: number[]) => Uint8Array.from(f)),
+  }
+  if (p.source === 'png') project.source = 'png'
+  return project
 }
 
 export function filename(p: Project) {
+  if (p.source === 'png') return 'pixelforge-import'
   return 'pixelforge-' + p.kind + '-' + p.seed
 }
 export function metadata(p: Project) {
   return {
     version: 1,
     image: filename(p) + '-sheet.png',
-    kind: p.kind,
-    seed: p.seed,
+    ...(p.source === 'png' ? { source: 'png' } : { kind: p.kind, seed: p.seed }),
     width: p.frames.length * SIZE,
     height: SIZE,
     fps: p.fps,
