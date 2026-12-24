@@ -111,6 +111,11 @@ async function locales() {
     )
     for (const [key, value] of actual) assert.equal(value, dict[key])
     assert.equal(await page.getAttribute('#brush', 'aria-label'), dict.brush)
+    assert.equal(await page.getAttribute('#wrapEdges', 'aria-label'), dict.wrapEdges)
+    assert.equal(
+      await page.getAttribute('#wrapEdges', 'title'),
+      dict.wrapEdges + ' (W)\n' + dict.wrapHelp,
+    )
     assert.equal(
       await page.getAttribute('#frameTools', 'aria-label'),
       dict.timeline + ' · ' + dict.frameTools,
@@ -460,6 +465,182 @@ async function sheets() {
   console.log('✓ PNG sheet import, exact round trips, errors, undo, duplication, project and reload')
 }
 
+async function wrappedDrawing() {
+  const page = await open()
+  const enabled = (id) => page.getAttribute('#' + id, 'aria-pressed')
+  const click = (id) => page.click('#' + id)
+  await page.click('[data-kind="tile"]')
+  assert.equal(await enabled('wrapEdges'), 'false')
+  assert.equal(await enabled('tilePreview'), 'true')
+  await click('tilePreview')
+  assert.equal(await enabled('wrapEdges'), 'false')
+
+  // One opaque reference frame and one transparent frame, imported through the real PNG picker.
+  const strip = new PNG({ width: 96, height: 48 })
+  strip.data.fill(0)
+  for (let y = 0; y < 48; y++)
+    for (let x = 0; x < 48; x++) {
+      strip.data.writeUInt32BE(0x224466ff, 4 * (y * 96 + x))
+    }
+  await page.setInputFiles('#projectFile', {
+    name: 'tiles.png',
+    mimeType: 'image/png',
+    buffer: PNG.sync.write(strip),
+  })
+  await page.waitForFunction(() => document.querySelectorAll('[data-frame]').length === 2)
+  await click('next')
+  await page.click('[data-color="16"]')
+  const base = await state(page)
+  assert.equal(base.current, 1)
+  assert.ok(base.frames[1].every((c) => c === 0))
+  const box = await page.locator('#canvas').boundingBox()
+  const at = (x, y) => [box.x + (box.width * (x + 0.5)) / 48, box.y + (box.height * (y + 0.5)) / 48]
+  const mouse = page.mouse
+  const move = (x, y) => mouse.move(...at(x, y))
+  const expectEdit = async (p) => {
+    const actual = await state(page)
+    assert.deepEqual(actual.frames[0], base.frames[0])
+    assert.deepEqual(actual, p)
+  }
+  await page.selectOption('#size', '3')
+  await mouse.click(...at(0, 0))
+  const clipped = structuredClone(base)
+  for (const i of [0, 1, 48, 49]) clipped.frames[1][i] = 16
+  await expectEdit(clipped)
+  await click('undo')
+  await expectEdit(base)
+
+  await click('wrapEdges')
+  assert.equal(await enabled('wrapEdges'), 'true')
+  assert.equal(await enabled('tilePreview'), 'true')
+  await click('tilePreview')
+  assert.equal(await enabled('wrapEdges'), 'true')
+  await click('tilePreview')
+  // A browser locale change and a manual override must both preserve the active mode.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'languages', { get: () => ['zh-Hant-HK'] })
+    window.dispatchEvent(new Event('languagechange'))
+  })
+  assert.equal(await page.textContent('#wrapEdges span[data-text]'), dictionaries['zh-TW'].wrapEdges)
+  assert.equal(await enabled('wrapEdges'), 'true')
+  await page.selectOption('#language', 'zh-CN')
+  await page.evaluate(() => window.dispatchEvent(new Event('languagechange')))
+  assert.equal(await page.getAttribute('html', 'lang'), 'zh-CN')
+  assert.equal(await enabled('wrapEdges'), 'true')
+  await move(0, 0)
+  assert.equal(await page.locator('#cursor span:visible').count(), 4)
+  await mouse.down()
+  const corner = structuredClone(base)
+  for (const x of [47, 0, 1]) for (const y of [47, 0, 1]) corner.frames[1][y * 48 + x] = 16
+  const checkPreview = async (frame) => {
+    const bytes = await page.locator('#previewCanvas').evaluate((canvas) => {
+      if (canvas.width !== 144 || canvas.height !== 144) return []
+      return Array.from(canvas.getContext('2d').getImageData(0, 0, 144, 144).data)
+    })
+    assert.equal(bytes.length, 144 * 144 * 4)
+    const rgba = Buffer.from(bytes)
+    const ink = parseInt(base.colors[15].slice(1) + 'ff', 16)
+    for (let y = 0; y < 144; y++)
+      for (let x = 0; x < 144; x++) {
+        const expected = frame[(y % 48) * 48 + (x % 48)] === 16 ? ink : 0
+        assert.equal(rgba.readUInt32BE(4 * (y * 144 + x)), expected, 'preview pixel ' + x + ',' + y)
+      }
+  }
+  // Observe the 3 × 3 preview during a stroke, before the undo step is recorded.
+  await checkPreview(corner.frames[1])
+  await expectEdit(base)
+  await mouse.up()
+  await expectEdit(corner)
+  await click('undo')
+  await expectEdit(base)
+  await click('redo')
+  await expectEdit(corner)
+
+  await click('picker')
+  await mouse.click(...at(47, 47))
+  assert.equal(await enabled('brush'), 'true')
+  assert.equal(await page.getAttribute('[data-color="16"]', 'aria-pressed'), 'true')
+  await expectEdit(corner)
+  await click('eraser')
+  await mouse.click(...at(0, 0))
+  await expectEdit(base)
+  await click('undo')
+  await expectEdit(corner)
+  await click('redo')
+  await expectEdit(base)
+
+  await click('brush')
+  await page.selectOption('#size', '1')
+  await move(46, 46)
+  await mouse.down()
+  await move(50, 50)
+  await move(53, 50)
+  await move(53, 47)
+  assert.equal(await page.textContent('#position'), 'X 5  Y 47')
+  const drawn = structuredClone(base)
+  for (const [x, y] of [
+    [46, 46],
+    [47, 47],
+    [0, 0],
+    [1, 1],
+    [2, 2],
+    [3, 2],
+    [4, 2],
+    [5, 2],
+    [5, 1],
+    [5, 0],
+    [5, 47],
+  ]) {
+    drawn.frames[1][y * 48 + x] = 16
+  }
+  await checkPreview(drawn.frames[1])
+  await mouse.up()
+  await expectEdit(drawn)
+  await click('undo')
+  await expectEdit(base)
+  await click('redo')
+  await expectEdit(drawn)
+
+  // Drag back through the opposite corner, erasing with the secondary mouse button.
+  await move(2, 2)
+  await mouse.down({ button: 'right' })
+  await move(-2, -2)
+  await mouse.up({ button: 'right' })
+  const erased = structuredClone(drawn)
+  for (const n of [46, 47, 0, 1, 2]) erased.frames[1][n * 48 + n] = 0
+  await expectEdit(erased)
+  await click('undo')
+  await expectEdit(drawn)
+  await click('redo')
+  await expectEdit(erased)
+  assertPixels(PNG.sync.read((await take(page, 'sheet')).bytes), erased.frames, erased.colors)
+  assertPixels(PNG.sync.read((await take(page, 'single')).bytes), [erased.frames[1]], erased.colors)
+
+  await mouse.click(...at(0, 0))
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  assert.equal((await state(page)).frames[1][48 * 48 - 1], 16)
+  await page.keyboard.press('w')
+  assert.equal(await enabled('wrapEdges'), 'false')
+  assert.equal(await enabled('tilePreview'), 'true')
+  await click('undo')
+  await click('undo')
+  await expectEdit(erased)
+  await page.keyboard.press('w')
+  await click('previous')
+  await click('next')
+  assert.equal(await enabled('wrapEdges'), 'true')
+  await page.reload()
+  await page.waitForSelector('#drawing[style]')
+  assert.equal(await enabled('wrapEdges'), 'false')
+  await expectEdit(erased)
+  await page.context().close()
+  console.log(
+    '✓ Wrapped brush, live 3 × 3 preview, corner erasure, keyboard, stroke undo/redo and exact two-frame PNG export',
+  )
+}
+
 async function touch() {
   const page = await open({
     hasTouch: true,
@@ -489,6 +670,14 @@ async function touch() {
   await page.tap('#picker')
   await pixelTap(47, 47)
   assert.equal(await page.getAttribute('#brush', 'aria-pressed'), 'true')
+  await page.tap('#wrapEdges')
+  await page.selectOption('#size', '3')
+  await pixelTap(47, 47)
+  const corner = (await state(page)).frames[1]
+  assert.equal(corner.filter(Boolean).length, 9)
+  for (const x of [46, 47, 0]) for (const y of [46, 47, 0]) assert.equal(corner[y * 48 + x], 10)
+  await page.tap('#undo')
+  assert.equal((await state(page)).frames[1].filter(Boolean).length, 1)
   await page.tap('#mobileColor')
   await page.tap('[data-color="22"]')
   await page.selectOption('#language', 'ko')
@@ -507,6 +696,7 @@ try {
   })
   await desktop()
   await sheets()
+  await wrappedDrawing()
   await touch()
   await locales()
   assert.deepEqual(errors, [])

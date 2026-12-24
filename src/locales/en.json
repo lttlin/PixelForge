@@ -36,6 +36,8 @@
   "size": "Brush size",
   "undo": "Undo",
   "redo": "Redo",
+  "wrapEdges": "Wrap edges",
+  "wrapHelp": "Drag the pencil or eraser past an edge or corner to continue on the opposite side. Use Tiled preview to check seams.",
   "grid": "Pixel grid",
   "onion": "Onion skin",
   "zoomIn": "Zoom in",

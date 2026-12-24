@@ -36,6 +36,8 @@
   "size": "Tamaño del pincel",
   "undo": "Deshacer",
   "redo": "Rehacer",
+  "wrapEdges": "Unir bordes",
+  "wrapHelp": "Arrastra el lápiz o el borrador más allá de un borde o una esquina para continuar en el lado opuesto. Revisa las uniones en la vista en mosaico.",
   "grid": "Cuadrícula",
   "onion": "Papel cebolla",
   "zoomIn": "Acercar",

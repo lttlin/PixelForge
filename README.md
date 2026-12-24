@@ -24,12 +24,18 @@ Open [127.0.0.1:4318](http://127.0.0.1:4318/). To serve the production build, st
 1. **Generate** a tree, chest, crystal or ground tile. Pick the asset type, enter an integer seed from 0 to 999999 and press Generate. The dice button fills the seed field. Choosing a variation applies it immediately. Each type and seed reproduces six initial frames and a palette in this release.
 2. **Edit** with the pencil, eraser, flood fill or eyedropper. Drag on the canvas with a mouse, stylus or finger. Use integer zoom, the hand and the fit button for precise placement. Choose a swatch and edit its hex value or open the color picker. All frames share the same 24 indexed colors.
 3. **Animate** with the timeline. Duplicate the selected frame, insert a blank one or remove a frame. Onion skin shows the previous frame. The preview can loop independently of the editing canvas. Its slider controls both players and export timing, from 1 to 24 FPS.
-4. **Check seams** with the four-square button in Preview. It repeats the frame in a 3 × 3 grid. Generated ground wraps at its edges. Hand edits affect only the pixels you paint.
+4. **Paint seamless tiles** with **Wrap edges** below the canvas or press **W**. The four-square button in Preview independently toggles a 3 × 3 repeat.
 5. **Export** from the top bar. On phones, Generator, Preview and Palette are tabs below the timeline. Tap the toolbar swatch to jump to Palette.
 
 The browser keeps one autosaved project per origin. Generating, changing asset type and opening files replace the current work and can be undone. The most recent 64 changes stay in memory until reload. Download a project before clearing site data or moving between browsers.
 
 Click **Timeline** or press **F** for frame tools. Flip or rotate the selected frame without changing its palette. Move the frame earlier or later, or reverse the entire sequence. Each action is one undo step. **Ping-pong loop** turns frames 1, 2, 3, 4 into 1, 2, 3, 4, 3, 2. The return frames are editable copies. Start with 3–13 frames to stay within the 24-frame limit.
+
+### Paint across tile edges
+
+**Wrap edges** starts off. To try it, choose Tile, switch it on, select a 3 px pencil and paint at the top-left corner. The brush outline splits across all four corners. Drag past the right edge to continue from the left, or past both edges to continue from the opposite corner. Start each stroke on the canvas. The eraser and right-click erase to full transparency. With the canvas focused, arrow keys also wrap for the pencil and eraser.
+
+**Tiled preview** shows all nine copies of the current frame while you draw. Only the selected 48 × 48 frame changes. One undo or redo covers the entire stroke. Fill and eyedropper retain their usual behavior. The switch stays set across frame and language changes and resets on reload. Exported images keep their original dimensions.
 
 ### Edit an existing PNG
 
@@ -55,6 +61,7 @@ Download both the sprite sheet and frame data for an engine import. Use nearest-
 | Action | Keys |
 | --- | --- |
 | Pencil, eraser, fill, eyedropper, hand | B, E, G, I, H |
+| Wrap edges | W |
 | Pixel grid, onion skin | Shift+G, O |
 | Frame tools | F |
 | Flip horizontally or vertically | Shift+H or Shift+V |

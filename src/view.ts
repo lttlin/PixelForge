@@ -122,6 +122,7 @@ export const shortcuts: Partial<Record<Key, string>> = {
   picker: 'I',
   hand: 'H',
   grid: 'Shift + G',
+  wrapEdges: 'W',
   onion: 'O',
   frameTools: 'F',
   flipX: 'Shift + H',
@@ -219,7 +220,7 @@ export function mount() {
           <canvas id="ghost" aria-hidden="true"></canvas>
           <canvas id="canvas" width="${SIZE}" height="${SIZE}" tabindex="0" aria-describedby="canvasHelp"></canvas>
           <div id="lines" hidden></div>
-          <div id="cursor" hidden></div>
+          <div id="cursor" aria-hidden="true" hidden><span></span><span></span><span></span><span></span></div>
           <i></i><i></i><i></i><i></i>
         </div>
         <span class="sr" id="canvasHelp" data-text="canvasHelp"></span>
@@ -228,6 +229,10 @@ export function mount() {
         <span class="dimensions">${SIZE} × ${SIZE} px</span>
         <span id="position"></span>
         <div class="spacer"></div>
+        <button id="wrapEdges" data-label="wrapEdges" aria-pressed="false" aria-describedby="wrapHelp" aria-keyshortcuts="W">
+          <span class="switch" aria-hidden="true"></span>${label('wrapEdges')}
+        </button>
+        <span class="sr" id="wrapHelp" data-text="wrapHelp"></span>
         ${button('grid')}${divider}${button('zoomOut')}<span id="zoom"></span>${button('zoomIn')}${button('fit')}
       </div>
       <section class="timeline">
@@ -289,6 +294,7 @@ export function mount() {
         )
         .join('')}</dl>
       <p data-text="canvasHelp"></p>
+      <p data-text="wrapHelp"></p>
     </dialog>
     <div id="toast" role="status" aria-live="polite" hidden></div>
   `

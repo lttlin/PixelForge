@@ -84,6 +84,7 @@ function save() {
 let tool: Tool = 'brush',
   ink = 10,
   tiled = false,
+  wrapEdges = false,
   playing = false
 let previewPlaying = !matchMedia('(prefers-reduced-motion: reduce)').matches
 let previewIndex = project.current,
@@ -93,6 +94,12 @@ const editor = attachCanvas({
   project: () => project,
   tool: () => tool,
   ink: () => ink,
+  wrap: () => wrapEdges,
+  previewStroke() {
+    previewIndex = project.current
+    preview()
+    lastTick = performance.now()
+  },
   pause,
   commit,
   pick(n) {
@@ -178,6 +185,7 @@ function chooseTool(k: Tool) {
   tool = k
   for (const item of tools) pressed($(item), item === k)
   $('canvas').dataset.tool = k
+  editor.refreshCursor()
 }
 for (const k of tools) $(k).onclick = () => chooseTool(k)
 select('size').onchange = () => {
@@ -251,6 +259,13 @@ input('fps').onchange = () => {
   if (speedBefore && speedBefore.fps !== project.fps) commit(speedBefore)
   speedBefore = undefined
 }
+$('wrapEdges').onclick = () => {
+  if (editor.busy()) return
+  wrapEdges = !wrapEdges
+  pressed($('wrapEdges'), wrapEdges)
+  $('drawing').classList.toggle('wrapping', wrapEdges)
+  editor.refreshCursor()
+}
 $('tilePreview').onclick = () => {
   tiled = !tiled
   pressed($('tilePreview'), tiled)
@@ -290,6 +305,7 @@ function tick(now: number) {
   const dt = 1000 / project.fps
   if (
     (playing || previewPlaying) &&
+    !(wrapEdges && editor.busy()) &&
     !document.hidden &&
     project.frames.length > 1 &&
     now - lastTick >= dt
@@ -397,6 +413,7 @@ function localize() {
   all('[data-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.aria as Key)))
   $('canvas').setAttribute('aria-label', t('canvas', { n: SIZE }))
   $('previewCanvas').setAttribute('aria-label', t('preview'))
+  $('wrapEdges').title += '\n' + t('wrapHelp')
   $('toast').hidden = true
   render(true)
 }
@@ -535,7 +552,7 @@ document.addEventListener('keydown', (e) => {
         )?.[0] ?? (key === ' ' && !(e.target as HTMLElement).closest('button') ? 'play' : null))
   if (action) {
     e.preventDefault()
-    btn(action).click()
+    if (action !== 'wrapEdges' || !e.repeat) btn(action).click()
   }
 })
 function openPanel(name: string) {

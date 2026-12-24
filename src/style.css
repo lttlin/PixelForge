@@ -530,7 +530,11 @@ main {
 }
 #cursor {
   position: absolute;
+  inset: 0;
   pointer-events: none;
+}
+#cursor span {
+  position: absolute;
   border: 1px solid white;
   box-shadow: 0 0 0 1px #171728;
 }
@@ -569,6 +573,45 @@ main {
   font: 12px var(--mono);
   border-top: 1px solid #282932;
   background: #191a21;
+}
+#drawing.wrapping i {
+  border-color: var(--accent);
+}
+#wrapEdges {
+  flex-shrink: 0;
+  height: 30px;
+  padding-inline: 7px;
+  gap: 7px;
+  font-family: 'Inter Variable', sans-serif;
+  color: var(--label);
+  white-space: nowrap;
+}
+#wrapEdges .switch {
+  display: flex;
+  align-items: center;
+  width: 24px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #555665;
+}
+#wrapEdges .switch::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e0dfeb;
+  transition: transform 0.14s;
+}
+#wrapEdges[aria-pressed='true'] {
+  background: var(--active);
+  color: var(--accent);
+}
+#wrapEdges[aria-pressed='true'] .switch {
+  background: var(--accent);
+}
+#wrapEdges[aria-pressed='true'] .switch::before {
+  transform: translateX(10px);
+  background: #20163b;
 }
 #position {
   margin-left: 18px;
@@ -909,6 +952,7 @@ kbd {
   }
 }
 @media (hover: hover) {
+  #wrapEdges:hover:not([aria-pressed='true']),
   .icon-btn:hover:not(:disabled):not([aria-pressed='true']),
   .select:hover,
   #exportMenu button:hover {
@@ -1056,6 +1100,9 @@ kbd {
     height: 38px;
     padding-inline: 14px;
     gap: 2px;
+  }
+  #wrapEdges {
+    height: 35px;
   }
   #viewbar .icon-btn {
     height: 35px;
@@ -1297,7 +1344,11 @@ kbd {
     padding-inline: 10px;
   }
   .dimensions {
-    font-size: 11px;
+    display: none;
+  }
+  #wrapEdges {
+    padding-inline: 4px;
+    order: -1;
   }
   :lang(ja) .kinds button {
     font-size: 10px;

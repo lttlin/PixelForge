@@ -1,4 +1,5 @@
-import { SIZE, line } from './art.ts'
+import { SIZE } from './art.ts'
+import { brushRects, paintSegment, wrapCoordinate, type Point } from './brush.ts'
 import { fill, type Project } from './project.ts'
 import { $, type Tool } from './view.ts'
 import { paint } from './render.ts'
@@ -9,9 +10,10 @@ interface DrawingOptions {
   ink(): number
   pick(index: number): void
   pause(): void
+  wrap(): boolean
+  previewStroke(): void
   commit(before: Project): void
 }
-type Point = { x: number; y: number }
 
 export function attachCanvas(options: DrawingOptions) {
   const view = $('viewport'),
@@ -19,6 +21,7 @@ export function attachCanvas(options: DrawingOptions) {
     canvas = $<HTMLCanvasElement>('canvas')
   const ghost = $<HTMLCanvasElement>('ghost')
   const size = $<HTMLSelectElement>('size')
+  const cursorParts = Array.from($('cursor').querySelectorAll('span'))
   let zoom = 1,
     offset = { x: 0, y: 0 },
     fit = true,
@@ -29,6 +32,7 @@ export function attachCanvas(options: DrawingOptions) {
     last: Point,
     pan = false
   let before: Project | undefined
+  let cursorPoint: Point | undefined
   let keyPoint = { x: 24, y: 24 }
 
   function layout() {
@@ -51,7 +55,7 @@ export function attachCanvas(options: DrawingOptions) {
     $('zoom').textContent = zoom * 100 + '%'
     $<HTMLButtonElement>('zoomOut').disabled = zoom <= 1
     $<HTMLButtonElement>('zoomIn').disabled = zoom >= 36
-    $('cursor').hidden = true
+    cursor()
   }
   function adjust(change: number) {
     fit = false
@@ -97,17 +101,30 @@ export function attachCanvas(options: DrawingOptions) {
   function inside({ x, y }: Point) {
     return x >= 0 && y >= 0 && x < SIZE && y < SIZE
   }
-  function cursor(p: Point) {
+  function usesBrush() {
+    return options.tool() === 'brush' || options.tool() === 'eraser'
+  }
+  function cursor(p?: Point) {
+    cursorPoint = p
     const el = $('cursor')
-    const visible = inside(p) && options.tool() !== 'hand'
-    el.hidden = !visible
-    $('position').textContent = visible ? 'X ' + p.x + '  Y ' + p.y : ''
-    if (!visible) return
-    const n = ['brush', 'eraser'].includes(options.tool()) ? Number(size.value) : 1
-    const d = Math.floor(n / 2)
-    el.style.width = el.style.height = n * zoom + 'px'
-    el.style.left = (p.x - d) * zoom + 'px'
-    el.style.top = (p.y - d) * zoom + 'px'
+    const wrap = options.wrap() && usesBrush()
+    if (!p || options.tool() === 'hand' || (!inside(p) && !(wrap && before))) {
+      el.hidden = true
+      $('position').textContent = ''
+      return
+    }
+    el.hidden = false
+    $('position').textContent = 'X ' + wrapCoordinate(p.x) + '  Y ' + wrapCoordinate(p.y)
+    const rects = brushRects(p.x, p.y, usesBrush() ? Number(size.value) : 1, wrap)
+    cursorParts.forEach((part, i) => {
+      part.hidden = !rects[i]
+      if (part.hidden) return
+      const { left, top, right, bottom } = rects[i]
+      part.style.left = left * zoom + 'px'
+      part.style.top = top * zoom + 'px'
+      part.style.width = (right - left) * zoom + 'px'
+      part.style.height = (bottom - top) * zoom + 'px'
+    })
   }
   function stroke(p: Point, erase: boolean) {
     const { frames, current, colors } = options.project()
@@ -120,15 +137,9 @@ export function attachCanvas(options: DrawingOptions) {
     }
     if (tool === 'fill' && !erase) fill(frame, index, options.ink())
     else {
-      const n = Number(size.value),
-        d = Math.floor(n / 2),
-        color = erase || tool === 'eraser' ? 0 : options.ink()
-      line(last.x, last.y, p.x, p.y, (x, y) => {
-        for (let j = y - d; j < y - d + n; j++)
-          for (let i = x - d; i < x - d + n; i++) {
-            if (inside({ x: i, y: j })) frame[j * SIZE + i] = color
-          }
-      })
+      const color = erase || tool === 'eraser' ? 0 : options.ink()
+      paintSegment(frame, last, p, Number(size.value), color, options.wrap())
+      if (options.wrap()) options.previewStroke()
     }
     paint(canvas, [frame], colors)
     last = p
@@ -140,6 +151,7 @@ export function attachCanvas(options: DrawingOptions) {
       if (prev.some((n, i) => n !== frame[i])) options.commit(before)
       before = undefined
     }
+    if (cursorPoint && !inside(cursorPoint)) cursor()
     pointer = null
     pan = false
   }
@@ -177,28 +189,33 @@ export function attachCanvas(options: DrawingOptions) {
     cursor(p)
     if (pointer === e.pointerId && before) stroke(p, !!(e.buttons & 2))
   }
-  canvas.onpointerleave = () => cursor({ x: -1, y: -1 })
+  canvas.onpointerleave = () => cursor()
   canvas.onlostpointercapture = (e) => {
     if (pointer === e.pointerId) end()
   }
   canvas.onpointerup = (e) => {
     if (pointer !== e.pointerId) return
-    if (before && !pan) stroke(point(e), e.button === 2)
+    const p = point(e)
+    if (before && !pan) stroke(p, e.button === 2)
     end()
+    if (e.pointerType === 'touch') cursor()
   }
   canvas.onpointercancel = (e) => {
     if (pointer === e.pointerId) end()
   }
   canvas.onfocus = () => cursor(keyPoint)
-  canvas.onblur = () => cursor({ x: -1, y: -1 })
+  canvas.onblur = () => cursor()
   canvas.onkeydown = (e) => {
     if (pointer !== null) return
     const key = e.key
     if (key.startsWith('Arrow')) {
       e.preventDefault()
-      const clamp = (v: number) => Math.max(0, Math.min(SIZE - 1, v))
-      keyPoint.x = clamp(keyPoint.x + Number(key === 'ArrowRight') - Number(key === 'ArrowLeft'))
-      keyPoint.y = clamp(keyPoint.y + Number(key === 'ArrowDown') - Number(key === 'ArrowUp'))
+      const constrain =
+        options.wrap() && usesBrush()
+          ? wrapCoordinate
+          : (v: number) => Math.max(0, Math.min(SIZE - 1, v))
+      keyPoint.x = constrain(keyPoint.x + Number(key === 'ArrowRight') - Number(key === 'ArrowLeft'))
+      keyPoint.y = constrain(keyPoint.y + Number(key === 'ArrowDown') - Number(key === 'ArrowUp'))
       cursor(keyPoint)
     } else if (key === 'Enter' && options.tool() !== 'hand') {
       e.preventDefault()
@@ -209,5 +226,5 @@ export function attachCanvas(options: DrawingOptions) {
       end()
     }
   }
-  return { draw, end, busy: () => pointer !== null }
+  return { draw, end, busy: () => pointer !== null, refreshCursor: () => cursor(cursorPoint) }
 }
