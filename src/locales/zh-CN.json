@@ -9,6 +9,7 @@
   "saveError": "本地存储不可用，请在关闭前导出。",
   "loadError": "无法恢复上次的作品，已打开示例。",
   "language": "界面语言",
+  "autoLanguage": "跟随浏览器",
   "langError": "无法保存语言偏好。",
   "shortcuts": "键盘快捷键",
   "close": "关闭",

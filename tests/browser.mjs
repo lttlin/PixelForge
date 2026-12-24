@@ -98,7 +98,7 @@ async function locales() {
     const page = await open({ languages, language })
     assert.equal(await page.getAttribute('html', 'lang'), locale)
     assert.equal(await page.textContent('#generate'), dictionaries[locale].generate)
-    assert.equal(await page.inputValue('#language'), locale)
+    assert.equal(await page.inputValue('#language'), 'auto')
     await page.context().close()
   }
   const page = await open({ locale: 'es-ES' })
@@ -144,6 +144,12 @@ async function locales() {
       }
     }
   }
+  await page.selectOption('#language', 'auto')
+  assert.equal(await page.evaluate(() => localStorage.getItem('pixelforge.language')), null)
+  await page.reload()
+  await page.waitForSelector('#drawing[style]')
+  assert.equal(await page.getAttribute('html', 'lang'), 'es')
+  assert.equal(await page.inputValue('#language'), 'auto')
   await page.context().close()
   console.log(
     '✓ Browser preference order, regional/script tags, fallback, six persisted manual choices, 8 widths × 6 locales',

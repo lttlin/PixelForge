@@ -1,7 +1,7 @@
 import '@fontsource-variable/inter/wght.css'
 import './style.css'
 import { DEFAULT_SEED, generate, KINDS, MAX_SEED, palette, SIZE, THEMES, type Kind } from './art.ts'
-import { detect, languages, translate, type Key, type Locale } from './i18n.ts'
+import { detect, languages, translate, type Key } from './i18n.ts'
 import {
   canEditFrame,
   editFrame,
@@ -24,7 +24,7 @@ import { attachCanvas } from './canvas.ts'
 mount()
 const WORK = 'pixelforge.project.v1',
   LANG = 'pixelforge.language'
-let savedLocale = null,
+let savedLocale: string | null = null,
   project = createProject(),
   warning: Key | undefined
 try {
@@ -40,7 +40,9 @@ try {
 } catch {
   warning = 'saveError'
 }
-let locale = detect(savedLocale, navigator.languages, navigator.language)
+if (savedLocale && !Object.hasOwn(languages, savedLocale)) savedLocale = null
+const currentLanguage = () => detect(savedLocale, navigator.languages, navigator.language)
+let locale = currentLanguage()
 const t = (key: Key, args?: Record<string, string | number>) => translate(locale, key, args)
 const history = new History()
 const input = (id: string) => $<HTMLInputElement>(id)
@@ -387,7 +389,7 @@ function render(keepPreview = false) {
 function localize() {
   document.documentElement.lang = locale
   document.title = 'PixelForge · ' + t('app')
-  select('language').value = locale
+  select('language').value = savedLocale || 'auto'
   $('languageName').textContent = languages[locale]
   all('[data-text]').forEach((el) => (el.textContent = t(el.dataset.text as Key)))
   all('[data-label]').forEach((el) => hint(el, el.dataset.label as Key))
@@ -397,11 +399,20 @@ function localize() {
   $('toast').hidden = true
   render(true)
 }
-select('language').onchange = () => {
-  locale = select('language').value as Locale
+function refreshLanguage() {
+  const next = currentLanguage()
+  if (locale === next) return
+  locale = next
   localize()
+}
+window.addEventListener('languagechange', refreshLanguage)
+select('language').onchange = () => {
+  const choice = select('language').value
+  savedLocale = choice === 'auto' ? null : choice
+  refreshLanguage()
   try {
-    localStorage.setItem(LANG, locale)
+    if (savedLocale === null) localStorage.removeItem(LANG)
+    else localStorage.setItem(LANG, savedLocale)
   } catch {
     notify('langError')
   }

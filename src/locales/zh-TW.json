@@ -9,6 +9,7 @@
   "saveError": "本機儲存空間無法使用，請在關閉前匯出。",
   "loadError": "無法還原上次的作品，已開啟範例。",
   "language": "介面語言",
+  "autoLanguage": "跟隨瀏覽器",
   "langError": "無法儲存語言偏好。",
   "shortcuts": "鍵盤快速鍵",
   "close": "關閉",

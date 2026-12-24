@@ -71,6 +71,8 @@ These original sheets were exported from the editor at 6 FPS. Click a sheet to o
 
 English, 简体中文, 繁體中文, 日本語, 한국어 and Español are included. On first visit, PixelForge checks `navigator.languages` in preference order and then `navigator.language`. Chinese script tags take priority over regions. English is the default and fallback for unsupported languages and missing strings. The globe menu saves an explicit preference and updates the document language without resetting the editor.
 
+Select **Follow browser** to remove the saved language. Subsequent browser language changes update the editor in place, keeping your frames and undo history.
+
 ## Develop and test
 
 - `npm test` runs the generator, project, example and translation tests.

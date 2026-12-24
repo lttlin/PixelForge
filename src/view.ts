@@ -154,9 +154,10 @@ export function mount() {
       ${button('openProject')}
       ${button('shortcuts')}
       <label class="language select">${icon('language')}<span id="languageName"></span>${icon('down')}
-        <select id="language" data-label="language">${Object.entries(languages)
-          .map(([key, name]) => `<option lang="${key}" value="${key}">${name}</option>`)
-          .join('')}
+        <select id="language" data-label="language">
+          <option value="auto" data-text="autoLanguage"></option>${Object.entries(languages)
+            .map(([key, name]) => `<option lang="${key}" value="${key}">${name}</option>`)
+            .join('')}
         </select>
       </label>
       <div class="export-wrap">

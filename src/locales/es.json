@@ -9,6 +9,7 @@
   "saveError": "No se pudo guardar. Exporta antes de cerrar.",
   "loadError": "No se pudo restaurar el proyecto. Se abrió un ejemplo.",
   "language": "Idioma",
+  "autoLanguage": "Usar idioma del navegador",
   "langError": "No se pudo guardar el idioma.",
   "shortcuts": "Atajos de teclado",
   "close": "Cerrar",

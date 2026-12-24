@@ -9,6 +9,7 @@
   "saveError": "Local storage unavailable. Export before closing.",
   "loadError": "Could not restore the last project. Opened an example.",
   "language": "Language",
+  "autoLanguage": "Follow browser",
   "langError": "Language preference could not be saved.",
   "shortcuts": "Keyboard shortcuts",
   "close": "Close",
