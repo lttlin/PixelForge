@@ -605,6 +605,41 @@ main {
 .timeline h2 {
   font-size: 14px;
 }
+#frameTools {
+  min-height: 32px;
+  gap: 6px;
+  font-weight: inherit;
+}
+#frameTools .icon-down {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.frame-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.frame-actions button {
+  padding: 11px 9px;
+  border: 1px solid var(--edge);
+  background: var(--raised);
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 51px;
+  font-size: 13px;
+}
+.frame-actions button:hover:enabled,
+#frameTools:hover {
+  color: var(--accent);
+  background: var(--active);
+}
+.frame-actions .ico {
+  color: var(--accent);
+  flex: none;
+}
 #counter {
   color: var(--muted);
   font: 12px var(--mono);
@@ -1317,7 +1352,21 @@ kbd {
     gap: 5px;
   }
 }
+@media (max-width: 385px) {
+  #frameDialog {
+    padding: 12px;
+  }
+  .frame-actions button {
+    font-size: 12px;
+    padding: 8px;
+    gap: 5px;
+  }
+}
 @media (max-width: 345px) {
+  #frameTools {
+    gap: 1px;
+  }
+
   #export .ico {
     display: none;
   }

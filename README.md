@@ -27,6 +27,8 @@ Open [127.0.0.1:4318](http://127.0.0.1:4318/). To serve the production build, st
 
 The browser keeps one autosaved project per origin. Generating, changing asset type and opening files replace the current work and can be undone. The most recent 64 changes stay in memory until reload. Download a project before clearing site data or moving between browsers.
 
+Click **Timeline** or press **F** for frame tools. Flip or rotate the selected frame without changing its palette. Move the frame earlier or later, or reverse the entire sequence. Each action is one undo step. **Ping-pong loop** turns frames 1, 2, 3, 4 into 1, 2, 3, 4, 3, 2. The return frames are editable copies. Start with 3–13 frames to stay within the 24-frame limit.
+
 ### Export formats
 
 | Menu item | Output |
@@ -44,6 +46,9 @@ Download both the sprite sheet and frame data for an engine import. Use nearest-
 | --- | --- |
 | Pencil, eraser, fill, eyedropper, hand | B, E, G, I, H |
 | Pixel grid, onion skin | Shift+G, O |
+| Frame tools | F |
+| Flip horizontally or vertically | Shift+H or Shift+V |
+| Rotate right or left by 90° | R or Shift+R |
 | Previous or next frame | [ or ] |
 | Play or pause | Space with the canvas focused |
 | Move the cursor and draw | Arrow keys and Enter with the canvas focused |

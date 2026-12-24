@@ -108,3 +108,64 @@ export function metadata(p: Project) {
     })),
   }
 }
+
+export const frameActions = [
+  'flipX',
+  'flipY',
+  'rotateLeft',
+  'rotateRight',
+  'earlier',
+  'later',
+  'reverse',
+  'pingPong',
+] as const
+export type FrameAction = (typeof frameActions)[number]
+
+export function canEditFrame({ current, frames }: Project, action: FrameAction) {
+  if (action === 'earlier') return current > 0
+  if (action === 'later') return current < frames.length - 1
+  if (action === 'reverse') return frames.length > 1
+  if (action === 'pingPong') return frames.length >= 3 && frames.length * 2 - 2 <= MAX_FRAMES
+  return true
+}
+
+export function editFrame(project: Project, action: FrameAction) {
+  if (!canEditFrame(project, action)) return
+  const { frames, current } = project
+  if (action === 'earlier' || action === 'later') {
+    const target = current + (action === 'earlier' ? -1 : 1)
+    frames.splice(target, 0, ...frames.splice(current, 1))
+    project.current = target
+    return
+  }
+  if (action === 'reverse') {
+    frames.reverse()
+    project.current = frames.length - 1 - current
+    return
+  }
+  if (action === 'pingPong') {
+    // The loop already shows both endpoints. Return frames must be independently editable.
+    frames.push(
+      ...frames
+        .slice(1, -1)
+        .reverse()
+        .map((frame) => frame.slice()),
+    )
+    return
+  }
+
+  // Permute original palette indices, including transparent pixels. Never resample colors.
+  const source = frames[current]
+  const next = new Uint8Array(source.length)
+  const last = SIZE - 1
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const pixel = source[y * SIZE + x]
+      if (action === 'flipX') next[y * SIZE + last - x] = pixel
+      if (action === 'flipY') next[(last - y) * SIZE + x] = pixel
+      if (action === 'rotateRight') next[x * SIZE + last - y] = pixel
+      if (action === 'rotateLeft') next[(last - x) * SIZE + y] = pixel
+    }
+  }
+  frames[current] = next
+}

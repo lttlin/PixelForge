@@ -124,6 +124,20 @@ async function locales() {
         }
       } else await checkLayout(page, locale)
       if (width === 390) await capture(page, locale + '-phone')
+      if (width === 320 || width === 965) {
+        const gap = await page.evaluate(() => {
+          const bounds = (sel) => document.querySelector(sel).getBoundingClientRect()
+          return Math.min(
+            bounds('.transport').left - bounds('#frameTools').right,
+            bounds('.row-actions').left - bounds('.transport').right,
+          )
+        })
+        assert.ok(gap >= -1, locale + ' timeline overlap at ' + width)
+        await page.click('#frameTools')
+        assert.equal(await page.textContent('#frameHeading'), dict.frameTools)
+        await checkLayout(page, locale)
+        await page.keyboard.press('Escape')
+      }
     }
   }
   await page.context().close()
@@ -166,7 +180,7 @@ async function desktop() {
   const click = (selector) => page.click(selector)
   const frameCount = () => page.locator('[data-frame]').count()
   await click('#shortcuts')
-  assert.ok(await page.isVisible('dialog'))
+  assert.ok(await page.isVisible('#help'))
   await page.keyboard.press('Escape')
   for (const kind of ['chest', 'crystal', 'tile', 'tree']) {
     await click('[data-kind="' + kind + '"]')
@@ -206,6 +220,29 @@ async function desktop() {
   assert.deepEqual(await state(page), source)
   await click('#generate')
   assert.deepEqual(await state(page), source)
+  await click('[data-frame="2"]')
+  const original = await state(page)
+  await page.keyboard.press('f')
+  await click('#later')
+  const moved = await state(page)
+  assert.equal(moved.current, 3)
+  assert.deepEqual(moved.frames[3], original.frames[2])
+  await page.keyboard.press('Shift+h')
+  const mirrored = await state(page)
+  const pixels = mirrored.frames[3]
+  for (let y = 0; y < 48; y++)
+    for (let x = 0; x < 48; x++) assert.equal(pixels[y * 48 + x], moved.frames[3][y * 48 + 47 - x])
+  await click('#frameTools')
+  await click('#pingPong')
+  const loop = await state(page)
+  assert.equal(loop.frames.length, 10)
+  assert.deepEqual(loop.frames.slice(6), mirrored.frames.slice(1, 5).reverse())
+  await page.reload()
+  await page.waitForSelector('#drawing[style]')
+  assert.deepEqual(await state(page), loop)
+  const strip = await take(page, 'sheet')
+  assertPixels(PNG.sync.read(strip.bytes), loop.frames, loop.colors)
+  await click('#generate')
   await click('[data-frame="2"]')
   await click('#duplicate')
   const dup = await state(page)
@@ -341,6 +378,10 @@ async function touch() {
     deviceScaleFactor: 2,
     locale: 'ja-JP',
   })
+  await page.tap('#frameTools')
+  assert.ok(await page.isDisabled('#earlier'))
+  await page.tap('#rotateRight')
+  await page.tap('#undo')
   await page.tap('#addFrame')
   const box = await page.locator('#canvas').boundingBox()
   const pixelTap = (x, y) =>

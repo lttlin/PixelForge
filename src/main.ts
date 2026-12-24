@@ -3,6 +3,9 @@ import './style.css'
 import { DEFAULT_SEED, generate, KINDS, MAX_SEED, palette, SIZE, THEMES, type Kind } from './art.ts'
 import { detect, languages, translate, type Key, type Locale } from './i18n.ts'
 import {
+  canEditFrame,
+  editFrame,
+  frameActions,
   createProject,
   duplicate,
   filename,
@@ -301,6 +304,7 @@ function tick(now: number) {
 }
 function markFrame() {
   const n = project.current
+  for (const action of frameActions) btn(action).disabled = !canEditFrame(project, action)
   $('counter').textContent = n + 1 + ' / ' + project.frames.length
   const strip = $('strip')
   all('[data-frame]').forEach((el, i) => {
@@ -460,6 +464,24 @@ input('projectFile').onchange = async () => {
     notify('projectError')
   }
 }
+const frameDialog = $<HTMLDialogElement>('frameDialog')
+$('frameTools').onclick = () => {
+  editor.end()
+  pause()
+  frameDialog.showModal()
+}
+$('frameClose').onclick = () => frameDialog.close()
+frameDialog.onclick = (e) => {
+  if (e.target === frameDialog) frameDialog.close()
+}
+$('pingPong').setAttribute('aria-describedby', 'pingHint')
+for (const action of frameActions) {
+  $(action).onclick = () => {
+    if (!canEditFrame(project, action)) return
+    if (frameDialog.open) frameDialog.close()
+    change(() => editFrame(project, action))
+  }
+}
 const help = $<HTMLDialogElement>('help')
 $('shortcuts').onclick = () => help.showModal()
 $('close').onclick = () => help.close()
@@ -472,7 +494,15 @@ document.addEventListener('keydown', (e) => {
     $('export').focus()
     return
   }
-  if (help.open || editor.busy() || e.altKey || (e.target as HTMLElement).matches('input,select')) return
+  if (
+    frameDialog.open ||
+    help.open ||
+    e.isComposing ||
+    editor.busy() ||
+    e.altKey ||
+    (e.target as HTMLElement).matches('input,select')
+  )
+    return
   const key = e.key.toLowerCase()
   const action =
     e.ctrlKey || e.metaKey

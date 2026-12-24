@@ -1,4 +1,12 @@
 import {
+  ArrowLeftRight,
+  ArrowRightLeft,
+  ArrowUpDown,
+  MoveLeft,
+  MoveRight,
+  RotateCw,
+  RotateCcw,
+  Repeat2,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -40,6 +48,7 @@ import {
   type IconNode,
 } from 'lucide'
 import { KINDS, SIZE, THEMES } from './art.ts'
+import { frameActions } from './project.ts'
 import { languages, type Key } from './i18n.ts'
 
 const icons = {
@@ -66,6 +75,15 @@ const icons = {
   zoomOut: Minus,
   fit: Scan,
   timeline: Film,
+  frameTools: Film,
+  flipX: ArrowLeftRight,
+  flipY: ArrowUpDown,
+  earlier: MoveLeft,
+  later: MoveRight,
+  rotateLeft: RotateCcw,
+  rotateRight: RotateCw,
+  reverse: ArrowRightLeft,
+  pingPong: Repeat2,
   previous: ChevronLeft,
   next: ChevronRight,
   play: Play,
@@ -105,6 +123,11 @@ export const shortcuts: Partial<Record<Key, string>> = {
   hand: 'H',
   grid: 'Shift + G',
   onion: 'O',
+  frameTools: 'F',
+  flipX: 'Shift + H',
+  flipY: 'Shift + V',
+  rotateRight: 'R',
+  rotateLeft: 'Shift + R',
   undo: 'Ctrl / ⌘ + Z',
   redo: 'Ctrl / ⌘ + Shift + Z',
   previous: '[',
@@ -208,7 +231,7 @@ export function mount() {
       </div>
       <section class="timeline">
         <div class="row">
-          ${title('timeline')}<span id="counter"></span>
+          <h2><button id="frameTools" data-label="frameTools" aria-haspopup="dialog" aria-controls="frameDialog">${icon('timeline')}${label('timeline')}${icon('down')}</button></h2><span id="counter"></span>
           <div class="transport">${button('previous')}${button('play')}${button('next')}</div>
           <div class="row-actions">
             ${button('onion')}${divider}${button('duplicate')}${button('deleteFrame')}
@@ -247,6 +270,15 @@ export function mount() {
       </section>
     </aside>
 
+    <dialog id="frameDialog" aria-labelledby="frameHeading">
+      <div class="row"><h2 id="frameHeading">${icon('timeline')}${label('frameTools')}</h2>
+        <button class="icon-btn" data-label="close" id="frameClose">${icon('close')}</button>
+      </div>
+      <div class="frame-actions">
+        ${frameActions.map((action) => `<button id="${action}" data-label="${action}">${icon(action)}${label(action)}</button>`).join('')}
+      </div>
+      <p id="pingHint" data-text="pingHint"></p>
+    </dialog>
     <dialog id="help">
       <div class="row">${title('shortcuts')}${button('close')}</div>
       <dl>${Object.entries(shortcuts)

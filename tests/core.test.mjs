@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generate, KINDS, line, SIZE, THEMES, palette } from '../src/art.ts'
 import {
+  canEditFrame,
+  editFrame,
   createProject,
   duplicate,
   fill,
@@ -171,4 +173,63 @@ test('a missing or empty translation falls back to English', () => {
   } finally {
     dictionaries.es.frame = original
   }
+})
+
+test('every palette index and transparent pixel survives flips and quarter turns', () => {
+  const p = createProject('crystal', 20)
+  const before = structuredClone(p)
+  const last = SIZE - 1
+  for (const [action, inverse, position] of [
+    ['flipX', 'flipX', (x, y) => [last - x, y]],
+    ['flipY', 'flipY', (x, y) => [x, last - y]],
+    ['rotateLeft', 'rotateRight', (x, y) => [y, last - x]],
+    ['rotateRight', 'rotateLeft', (x, y) => [last - y, x]],
+  ]) {
+    editFrame(p, action)
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++) {
+        const [u, v] = position(x, y)
+        assert.equal(p.frames[0][v * SIZE + u], before.frames[0][y * SIZE + x])
+      }
+    editFrame(p, inverse)
+    assert.deepEqual(p, before)
+  }
+})
+
+test('moving and reversing track the selected frame and preserve history', () => {
+  const project = createProject()
+  const history = new History()
+  const original = structuredClone(project)
+  const selected = project.frames[0]
+  assert.equal(canEditFrame(project, 'earlier'), false)
+  history.record(structuredClone(project))
+  editFrame(project, 'later')
+  assert.equal(project.current, 1)
+  assert.equal(project.frames[1], selected)
+  editFrame(project, 'reverse')
+  assert.equal(project.current, 4)
+  assert.equal(project.frames[4], selected)
+  editFrame(project, 'earlier')
+  assert.equal(project.frames[3], selected)
+  const previous = history.move(project)
+  assert.deepEqual(previous, original)
+  assert.equal(history.move(previous, true), project)
+})
+
+test('ping-pong skips both endpoints and creates independent copies within the frame limit', () => {
+  const p = createProject()
+  p.frames = p.frames.slice(0, 2)
+  editFrame(p, 'pingPong')
+  assert.equal(p.frames.length, 2)
+  while (p.frames.length < 13) duplicate(p)
+  const expected = p.frames.slice(1, -1).reverse()
+  const current = p.current
+  editFrame(p, 'pingPong')
+  assert.equal(p.frames.length, MAX_FRAMES)
+  assert.deepEqual(p.frames.slice(13), expected)
+  assert.equal(p.current, current)
+  for (let i = 0; i < expected.length; i++) assert.notEqual(p.frames[13 + i], expected[i])
+  editFrame(p, 'pingPong')
+  assert.equal(p.frames.length, MAX_FRAMES)
+  assert.deepEqual(readProject(serialize(p)), p)
 })
