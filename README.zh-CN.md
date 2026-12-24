@@ -1,5 +1,7 @@
 # PixelForge
 
+**[在线试用 ↗](https://lttlin.github.io/PixelForge/)** · [上手示例](https://lttlin.github.io/zh/tools/pixelforge/) · [全部工具](https://lttlin.github.io/zh/)
+
 [English](README.md) · [原创示例](#原创示例) · [MIT 许可证](LICENSE)
 
 PixelForge 是面向独立游戏开发者的浏览器像素素材与动画编辑器。输入种子生成素材，逐帧修改，再导出精灵图和帧坐标。生成、绘制、预览和导出均在本机完成，无需账号、云服务或 API 密钥。

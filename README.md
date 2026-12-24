@@ -1,5 +1,7 @@
 # PixelForge
 
+**[Live demo ↗](https://lttlin.github.io/PixelForge/)** · [Quick guide](https://lttlin.github.io/tools/pixelforge/) · [All tools](https://lttlin.github.io/)
+
 [简体中文](README.zh-CN.md) · [Example sprites](#example-sprites) · [MIT license](LICENSE)
 
 PixelForge is a browser-based pixel art and animation editor for indie games. Start with a reproducible sprite, paint individual frames, and download a sprite sheet with frame coordinates. Generation, drawing, preview and export all run locally. No account, cloud service or API key is required.
