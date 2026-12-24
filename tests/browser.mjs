@@ -1,0 +1,385 @@
+// Exercise the production build in isolated, disposable PixelForge browser contexts.
+import { strict as assert } from 'node:assert'
+import { mkdir, readFile } from 'node:fs/promises'
+import { chromium } from 'playwright'
+import { PNG } from 'pngjs'
+import { preview } from 'vite'
+import { dictionaries } from '../src/i18n.ts'
+import { generate } from '../src/art.ts'
+
+const output = 'output/playwright/pixelforge'
+await mkdir(output, { recursive: true })
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
+const url = 'http://127.0.0.1:' + server.httpServer.address().port + '/'
+const errors = []
+let browser
+
+async function open({ languages, language, ...options } = {}) {
+  const context = await browser.newContext({
+    locale: 'en-US',
+    viewport: { width: 1366, height: 820 },
+    ...options,
+  })
+  const page = await context.newPage()
+  page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+  page.setDefaultTimeout(5500)
+  if (languages) {
+    await page.addInitScript(
+      ({ languages, language }) => {
+        Object.defineProperty(navigator, 'languages', { get: () => languages })
+        Object.defineProperty(navigator, 'language', { get: () => language })
+      },
+      { languages, language },
+    )
+  }
+  await page.goto(url)
+  await page.waitForSelector('#drawing[style]')
+  return page
+}
+const state = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('pixelforge.project.v1')))
+const capture = (page, name) =>
+  page.screenshot({ path: output + '/' + name + '.png', fullPage: true, scale: 'css' })
+const pixel = (page, x, y, selector = '#canvas') =>
+  page
+    .locator(selector)
+    .evaluate((el, [x, y]) => Array.from(el.getContext('2d').getImageData(x, y, 1, 1).data), [x, y])
+
+async function checkLayout(page, locale) {
+  const failures = await page.evaluate(async () => {
+    await document.fonts.ready
+    const issues = []
+    if (document.documentElement.scrollWidth > innerWidth) issues.push('document')
+    const targets =
+      'header, .panel, #toolbar, .timeline .row, #viewbar, button, #drawing, .mobile-nav, #swatches, #seedForm'
+    for (const el of document.querySelectorAll(targets)) {
+      const box = el.getBoundingClientRect()
+      if (box.width === 0 || el.closest('#strip')) continue
+      if (
+        box.right > innerWidth + 1 ||
+        box.left < -1 ||
+        el.scrollWidth > el.clientWidth + (el.id === 'drawing' ? 3 : 2)
+      ) {
+        issues.push([
+          el.id || el.textContent.trim().slice(0, 20),
+          box.left,
+          box.right,
+          el.scrollWidth,
+          el.clientWidth,
+        ])
+      }
+    }
+    return issues
+  })
+  assert.deepEqual(
+    failures,
+    [],
+    locale + ' ' + page.viewportSize().width + 'px overflow ' + JSON.stringify(failures),
+  )
+}
+
+async function locales() {
+  for (const [languages, language, locale] of [
+    [['fr-FR', 'zh-Hant-HK', 'en'], 'en-US', 'zh-TW'],
+    [['zh-MO'], 'en', 'zh-TW'],
+    [['zh-TW'], 'en', 'zh-TW'],
+    [['zh-HK'], 'en', 'zh-TW'],
+    [['zh-SG'], 'en', 'zh-CN'],
+    [['zh-Hans'], 'en', 'zh-CN'],
+    [['zh-CN'], 'en', 'zh-CN'],
+    [['ko-KR', 'en'], 'en', 'ko'],
+    [['de', 'ja-JP', 'zh'], 'en', 'ja'],
+    [[], 'es-MX', 'es'],
+    [['de', 'fr'], 'it-IT', 'en'],
+    [['en-AU', 'es-419'], 'ko', 'en'],
+  ]) {
+    const page = await open({ languages, language })
+    assert.equal(await page.getAttribute('html', 'lang'), locale)
+    assert.equal(await page.textContent('#generate'), dictionaries[locale].generate)
+    assert.equal(await page.inputValue('#language'), locale)
+    await page.context().close()
+  }
+  const page = await open({ locale: 'es-ES' })
+  assert.equal(await page.getAttribute('html', 'lang'), 'es')
+  for (const [locale, dict] of Object.entries(dictionaries)) {
+    await page.selectOption('#language', locale)
+    assert.equal(await page.getAttribute('html', 'lang'), locale)
+    const actual = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('[data-text]'), (e) => [e.dataset.text, e.textContent]),
+    )
+    for (const [key, value] of actual) assert.equal(value, dict[key])
+    assert.equal(await page.getAttribute('#brush', 'aria-label'), dict.brush)
+    assert.equal(await page.getAttribute('#canvas', 'aria-label'), dict.canvas.replaceAll('{n}', '48'))
+    await page.reload()
+    await page.waitForSelector('#drawing[style]')
+    assert.equal(await page.inputValue('#language'), locale)
+    for (const width of [1280, 965, 768, 681, 390, 375, 350, 320]) {
+      await page.setViewportSize({ width, height: width > 960 ? 760 : 844 })
+      if (width <= 960) {
+        for (const name of ['palette', 'preview', 'generator']) {
+          await page.click('button[data-panel="' + name + '"]')
+          await checkLayout(page, locale)
+        }
+      } else await checkLayout(page, locale)
+      if (width === 390) await capture(page, locale + '-phone')
+    }
+  }
+  await page.context().close()
+  console.log(
+    '✓ Browser preference order, regional/script tags, fallback, six persisted manual choices, 8 widths × 6 locales',
+  )
+}
+
+async function take(page, id) {
+  await page.click('#export')
+  const promise = page.waitForEvent('download')
+  await page.click('#' + id)
+  const download = await promise,
+    name = download.suggestedFilename()
+  const path = output + '/' + name
+  await download.saveAs(path)
+  return { name, bytes: await readFile(path) }
+}
+function assertPixels(png, frames, colors) {
+  assert.equal(png.width, frames.length * 48)
+  assert.equal(png.height, 48)
+  let transparent = 0,
+    opaque = 0
+  for (let i = 0; i < frames.length; i++) {
+    for (let j = 0; j < 48 * 48; j++) {
+      const offset = 4 * (Math.floor(j / 48) * png.width + 48 * i + (j % 48))
+      const c = frames[i][j]
+      const expected = c ? parseInt(colors[c - 1].slice(1) + 'ff', 16) : 0
+      assert.equal(png.data.readUInt32BE(offset), expected, 'frame ' + i + ' pixel ' + j)
+      if (c) opaque++
+      else transparent++
+    }
+  }
+  assert.ok(transparent && opaque)
+}
+
+async function desktop() {
+  const page = await open()
+  await capture(page, 'editor')
+  const click = (selector) => page.click(selector)
+  const frameCount = () => page.locator('[data-frame]').count()
+  await click('#shortcuts')
+  assert.ok(await page.isVisible('dialog'))
+  await page.keyboard.press('Escape')
+  for (const kind of ['chest', 'crystal', 'tile', 'tree']) {
+    await click('[data-kind="' + kind + '"]')
+    const p = await state(page)
+    assert.equal(p.kind, kind)
+    assert.deepEqual(
+      p.frames,
+      generate(kind, 4820).map((f) => Array.from(f)),
+    )
+    assert.equal(
+      await page.locator('#previewCanvas').evaluate((c) => c.width),
+      kind === 'tile' ? 144 : 48,
+    )
+    if (kind === 'tile') {
+      await click('#previewToggle')
+      const repeated = await page.locator('#previewCanvas').evaluate((c) => {
+        const data = c.getContext('2d').getImageData(0, 0, 144, 144).data
+        const rgba = new Uint32Array(data.buffer)
+        return rgba.every((v, i) => v === rgba[(Math.floor(i / 144) % 48) * 144 + (i % 48)])
+      })
+      assert.ok(repeated)
+      await click('#tilePreview')
+      assert.equal(await page.locator('#previewCanvas').evaluate((c) => c.width), 48)
+    }
+  }
+  await page.fill('#seed', 'bad')
+  await click('#generate')
+  assert.equal(await page.textContent('#toast'), dictionaries.en.seedError)
+  await page.fill('#seed', '3210')
+  await click('#generate')
+  const source = await state(page)
+  assert.equal(source.seed, 3210)
+  await click('#refresh')
+  await click('[data-sample="1"]')
+  assert.notEqual((await state(page)).seed, 3210)
+  await click('#undo')
+  assert.deepEqual(await state(page), source)
+  await click('#generate')
+  assert.deepEqual(await state(page), source)
+  await click('[data-frame="2"]')
+  await click('#duplicate')
+  const dup = await state(page)
+  assert.equal(dup.current, 3)
+  assert.equal(await frameCount(), 7)
+  assert.deepEqual(dup.frames[2], dup.frames[3])
+  await click('#addFrame')
+  assert.equal(await frameCount(), 8)
+  assert.ok(!(await state(page)).frames[4].some(Boolean))
+  await click('#deleteFrame')
+  assert.equal(await frameCount(), 7)
+  await click('#undo')
+  await click('#redo')
+  assert.equal(await frameCount(), 7)
+  await click('#previous')
+  assert.equal((await state(page)).current, 3)
+  await click('#grid')
+  await click('#onion')
+  assert.ok(await page.isVisible('#lines'))
+  assert.ok(await page.isVisible('#ghost'))
+  await click('#zoomIn')
+  await click('#hand')
+  const zoomed = await page.locator('#canvas').boundingBox()
+  await page.mouse.move(zoomed.x + 150, zoomed.y + 150)
+  await page.mouse.down()
+  await page.mouse.move(zoomed.x + 150, zoomed.y + 185)
+  await page.mouse.up()
+  assert.ok((await page.locator('#canvas').boundingBox()).y > zoomed.y)
+  await click('#fit')
+  await click('[data-color="16"]')
+  await page.fill('#hex', '#AC3FEE')
+  await page.press('#hex', 'Enter')
+  const box = await page.locator('#canvas').boundingBox()
+  const unit = box.width / 48
+  assert.ok(Number.isInteger(unit))
+  const at = (x, y) => [box.x + (x + 0.5) * unit, box.y + (y + 0.5) * unit]
+  await page.mouse.move(...at(0, 0))
+  await page.mouse.down()
+  await page.mouse.move(...at(11, 0))
+  await page.mouse.up()
+  for (let i = 0; i <= 11; i++) assert.deepEqual(await pixel(page, i, 0), [172, 63, 238, 255])
+  assert.equal((await state(page)).frames[2][0], 0)
+  // Sampling must not stamp the newly selected color with a large brush.
+  const beforePick = await state(page)
+  await page.selectOption('#size', '8')
+  await click('#picker')
+  await page.mouse.click(...at(3, 0))
+  assert.deepEqual(await state(page), beforePick)
+  await page.selectOption('#size', '1')
+  await click('#eraser')
+  await page.mouse.click(...at(3, 0))
+  assert.equal((await pixel(page, 3, 0))[3], 0)
+  await page.keyboard.press('Control+z')
+  assert.deepEqual(await pixel(page, 3, 0), [172, 63, 238, 255])
+  await click('#redo')
+  assert.equal((await pixel(page, 3, 0))[3], 0)
+  const edited = await state(page)
+  await page.selectOption('#language', 'zh-TW')
+  assert.equal(await page.getAttribute('#eraser', 'aria-pressed'), 'true')
+  assert.equal(await page.getAttribute('#grid', 'aria-pressed'), 'true')
+  assert.deepEqual(await state(page), edited)
+  await click('#undo')
+  assert.equal((await pixel(page, 3, 0))[3], 255)
+  await click('#redo')
+  assert.deepEqual(await state(page), edited)
+  await page.reload()
+  await page.waitForSelector('#drawing[style]')
+  assert.equal(await page.getAttribute('html', 'lang'), 'zh-TW')
+  assert.deepEqual(await state(page), edited)
+  assert.deepEqual(await pixel(page, 0, 0), [172, 63, 238, 255])
+  await page.locator('#fps').press('Home')
+  for (let i = 1; i < 8; i++) await page.locator('#fps').press('ArrowRight')
+  assert.equal((await state(page)).fps, 8)
+  await click('#play')
+  await page.waitForFunction(() => !document.querySelector('#counter').textContent.startsWith('4 /'))
+  await click('#play')
+  await click('[data-frame="3"]')
+  const p = await state(page)
+  const single = await take(page, 'single')
+  const sheet = await take(page, 'sheet')
+  const json = await take(page, 'data')
+  const info = JSON.parse(json.bytes.toString())
+  assert.equal(single.name, 'pixelforge-tree-3210-4.png')
+  assert.equal(info.image, sheet.name)
+  assert.equal(info.frames.length, 7)
+  assert.equal(info.width, 336)
+  assert.equal(info.height, 48)
+  assert.equal(info.fps, 8)
+  info.frames.forEach((f, index) =>
+    assert.deepEqual(f, { index, x: index * 48, y: 0, w: 48, h: 48, durationMs: 125 }),
+  )
+  assertPixels(PNG.sync.read(single.bytes), [p.frames[3]], p.colors)
+  assertPixels(PNG.sync.read(sheet.bytes), p.frames, p.colors)
+  const savedFile = await take(page, 'project')
+  assert.match(savedFile.name, /\.pixelforge$/)
+  await click('[data-kind="chest"]')
+  const after = await state(page)
+  const importProject = async (bytes) => {
+    const chooser = page.waitForEvent('filechooser')
+    await click('#openProject')
+    await (
+      await chooser
+    ).setFiles({ name: 'example.pixelforge', mimeType: 'application/octet-stream', buffer: bytes })
+  }
+  await importProject(Buffer.from('{"version":1}'))
+  await page.waitForFunction(
+    (message) => document.getElementById('toast').textContent === message,
+    dictionaries['zh-TW'].projectError,
+  )
+  assert.deepEqual(await state(page), after)
+  await importProject(savedFile.bytes)
+  await page.waitForFunction(
+    () => document.querySelector('[data-kind="tree"]').getAttribute('aria-pressed') === 'true',
+  )
+  assert.deepEqual(await state(page), p)
+  await click('#undo')
+  assert.deepEqual(await state(page), after)
+  console.log('✓ Project file round trip, invalid file recovery and import undo')
+  await page.context().close()
+  console.log(
+    '✓ Generation, tiling, frame edits, undo/redo, localization during editing, persistence and playback',
+  )
+  console.log(
+    '✓ Decoded 48×48 RGBA PNG and 336×48 strip, verified every pixel, JSON frame order and 125 ms timing',
+  )
+}
+
+async function touch() {
+  const page = await open({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 375, height: 812 },
+    deviceScaleFactor: 2,
+    locale: 'ja-JP',
+  })
+  await page.tap('#addFrame')
+  const box = await page.locator('#canvas').boundingBox()
+  const pixelTap = (x, y) =>
+    page.touchscreen.tap(box.x + (box.width * (x + 0.5)) / 48, box.y + (box.height * (y + 0.5)) / 48)
+  await pixelTap(47, 47)
+  assert.equal((await state(page)).frames[1][48 * 48 - 1], 10)
+  await page.tap('#eraser')
+  await pixelTap(47, 47)
+  assert.equal((await pixel(page, 47, 47))[3], 0)
+  await page.tap('#undo')
+  await page.tap('#fill')
+  await pixelTap(0, 0)
+  assert.ok((await state(page)).frames[1].every((c) => c === 10))
+  await page.tap('#undo')
+  await page.tap('#picker')
+  await pixelTap(47, 47)
+  assert.equal(await page.getAttribute('#brush', 'aria-pressed'), 'true')
+  await page.tap('#mobileColor')
+  await page.tap('[data-color="22"]')
+  await page.selectOption('#language', 'ko')
+  assert.equal(await page.getAttribute('[data-color="22"]', 'aria-pressed'), 'true')
+  await checkLayout(page, 'ko')
+  await page.context().close()
+  console.log(
+    '✓ Touch at bottom-right pixel at 2× density, bucket, eyedropper, palette, language switch',
+  )
+}
+
+try {
+  browser = await chromium.launch({
+    channel: process.env.PIXELFORGE_BROWSER || 'chrome',
+    headless: true,
+  })
+  await desktop()
+  await touch()
+  await locales()
+  assert.deepEqual(errors, [])
+  console.log('✓ No browser errors')
+} finally {
+  await browser?.close()
+  await server.close()
+}

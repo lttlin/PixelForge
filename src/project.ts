@@ -1,0 +1,110 @@
+import { DEFAULT_SEED, generate, KINDS, MAX_SEED, palette, SIZE, type Kind, type Frame } from './art.ts'
+
+export const MAX_FRAMES = 24
+export interface Project {
+  kind: Kind
+  seed: number
+  colors: string[]
+  frames: Frame[]
+  current: number
+  fps: number
+}
+export function createProject(kind: Kind = 'tree', seed = DEFAULT_SEED): Project {
+  return { kind, seed, colors: palette(seed % 4), frames: generate(kind, seed), current: 0, fps: 6 }
+}
+export function duplicate(project: Project, blank = false) {
+  const { frames, current } = project
+  if (frames.length >= MAX_FRAMES) return
+  frames.splice(current + 1, 0, blank ? new Uint8Array(SIZE * SIZE) : frames[current].slice())
+  project.current++
+}
+export function removeFrame(project: Project) {
+  if (project.frames.length < 2) return
+  project.frames.splice(project.current, 1)
+  project.current = Math.min(project.current, project.frames.length - 1)
+}
+
+export class History {
+  past: Project[] = []
+  future: Project[] = []
+  record(before: Project) {
+    this.past.push(before)
+    if (this.past.length > 64) this.past.shift()
+    this.future = []
+  }
+  move(current: Project, redo = false) {
+    const [from, to] = redo ? [this.future, this.past] : [this.past, this.future]
+    if (!from.length) return current
+    to.push(current)
+    return from.pop()!
+  }
+}
+
+export function fill(frame: Frame, start: number, color: number) {
+  const old = frame[start]
+  if (old === undefined || old === color) return
+  const queue = [start]
+  while (queue.length) {
+    const i = queue.pop()!
+    if (frame[i] !== old) continue
+    frame[i] = color
+    if (i % SIZE) queue.push(i - 1)
+    if (i % SIZE !== SIZE - 1) queue.push(i + 1)
+    if (i >= SIZE) queue.push(i - SIZE)
+    if (i < frame.length - SIZE) queue.push(i + SIZE)
+  }
+}
+
+export function serialize(p: Project) {
+  return JSON.stringify({ version: 1, ...p, frames: p.frames.map((f) => Array.from(f)) })
+}
+function within(n: number, min: number, max: number) {
+  return Number.isInteger(n) && n >= min && n <= max
+}
+export function readProject(text: string): Project {
+  const p = JSON.parse(text)
+  if (
+    p.version !== 1 ||
+    !KINDS.includes(p.kind) ||
+    !within(p.seed, 0, MAX_SEED) ||
+    !within(p.fps, 1, 24) ||
+    !Array.isArray(p.colors) ||
+    p.colors.length !== 24 ||
+    !p.colors.every((c: string) => typeof c === 'string' && /^#[a-f0-9]{6}$/i.test(c)) ||
+    !Array.isArray(p.frames) ||
+    !within(p.frames.length, 1, MAX_FRAMES) ||
+    !within(p.current, 0, p.frames.length - 1) ||
+    !p.frames.every(
+      (f: number[]) => Array.isArray(f) && f.length === SIZE * SIZE && f.every((i) => within(i, 0, 24)),
+    )
+  ) {
+    throw new Error('invalidProject')
+  }
+  const { kind, seed, colors, current, fps } = p
+  return { kind, seed, colors, current, fps, frames: p.frames.map((f: number[]) => Uint8Array.from(f)) }
+}
+
+export function filename(p: Project) {
+  return 'pixelforge-' + p.kind + '-' + p.seed
+}
+export function metadata(p: Project) {
+  return {
+    version: 1,
+    image: filename(p) + '-sheet.png',
+    kind: p.kind,
+    seed: p.seed,
+    width: p.frames.length * SIZE,
+    height: SIZE,
+    fps: p.fps,
+    loop: true,
+    palette: p.colors,
+    frames: p.frames.map((_, index) => ({
+      index,
+      x: index * SIZE,
+      y: 0,
+      w: SIZE,
+      h: SIZE,
+      durationMs: Math.round(1000000 / p.fps) / 1000,
+    })),
+  }
+}

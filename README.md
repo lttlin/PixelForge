@@ -1,0 +1,80 @@
+# PixelForge
+
+[简体中文](README.zh-CN.md) · [Example sprites](#example-sprites) · [MIT license](LICENSE)
+
+PixelForge is a browser-based pixel art and animation editor for indie games. Start with a reproducible sprite, paint individual frames, and download a sprite sheet with frame coordinates. Generation, drawing, preview and export all run locally. No account, cloud service or API key is required.
+
+![PixelForge showing a green oak, six animation frames, generator controls and a 24-color palette](docs/editor.png)
+
+## Run locally
+
+Use Node.js 22.18+ and npm. From the repository root, run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [127.0.0.1:4318](http://127.0.0.1:4318/). To serve the production build, stop the dev server first, then run `npm run build` and `npm run preview`. Both commands that serve the app use the same loopback address and port.
+
+## Make a sprite
+
+1. **Generate** a tree, chest, crystal or ground tile. Pick the asset type, enter an integer seed from 0 to 999999 and press Generate. The dice button fills the seed field. Choosing a variation applies it immediately. Each type and seed reproduces six initial frames and a palette in this release.
+2. **Edit** with the pencil, eraser, flood fill or eyedropper. Drag on the canvas with a mouse, stylus or finger. Use integer zoom, the hand and the fit button for precise placement. Choose a swatch and edit its hex value or open the color picker. All frames share the same 24 indexed colors.
+3. **Animate** with the timeline. Duplicate the selected frame, insert a blank one or remove a frame. Onion skin shows the previous frame. The preview can loop independently of the editing canvas. Its slider controls both players and export timing, from 1 to 24 FPS.
+4. **Check seams** with the four-square button in Preview. It repeats the frame in a 3 × 3 grid. Generated ground wraps at its edges. Hand edits affect only the pixels you paint.
+5. **Export** from the top bar. On phones, Generator, Preview and Palette are tabs below the timeline. Tap the toolbar swatch to jump to Palette.
+
+The browser keeps one autosaved project per origin. Generating, changing asset type and opening files replace the current work and can be undone. The most recent 64 changes stay in memory until reload. Download a project before clearing site data or moving between browsers.
+
+### Export formats
+
+| Menu item | Output |
+| --- | --- |
+| Current frame | Native 48 × 48 RGBA PNG. The checkerboard, grid and onion skin stay in the editor. |
+| Sprite sheet | One horizontal PNG strip in timeline order, 48 × frame count pixels wide and 48 high, without padding. |
+| Frame data | JSON with the sheet filename, size, palette, FPS, loop flag and zero-based frame rectangles. Each frame includes `index`, `x`, `y`, `w`, `h` and `durationMs`. Coordinates start at the top left. |
+| Editable project | A versioned `.pixelforge` file with indexed pixels, colors, asset type, seed, speed and current frame. Use the folder button to open it again. |
+
+Download both the sprite sheet and frame data for an engine import. Use nearest-neighbor sampling without mipmaps for crisp pixels. The first release uses one 48 × 48 layer per frame, up to 24 frames and one global speed. The seed reproduces the generated base. Save a project to preserve manual changes.
+
+### Keyboard
+
+| Action | Keys |
+| --- | --- |
+| Pencil, eraser, fill, eyedropper, hand | B, E, G, I, H |
+| Pixel grid, onion skin | Shift+G, O |
+| Previous or next frame | [ or ] |
+| Play or pause | Space with the canvas focused |
+| Move the cursor and draw | Arrow keys and Enter with the canvas focused |
+| Undo or redo | Ctrl/⌘+Z or Ctrl/⌘+Shift+Z |
+
+Right-click to erase. The keyboard button lists shortcuts on desktop.
+
+## Example sprites
+
+These original sheets were exported from the editor at 6 FPS. Click a sheet to open its PNG. To recreate one, select its type and enter its seed.
+
+| Asset | Seed | Sprite sheet | Frame data |
+| --- | ---: | --- | --- |
+| Orchard Oak | 4820 | [![Six oak frames](examples/pixelforge-tree-4820-sheet.png)](examples/pixelforge-tree-4820-sheet.png) | [JSON](examples/pixelforge-tree-4820.json) |
+| Gilded Chest | 1208 | [![Six chest frames](examples/pixelforge-chest-1208-sheet.png)](examples/pixelforge-chest-1208-sheet.png) | [JSON](examples/pixelforge-chest-1208.json) |
+| Star Shard | 9086 | [![Six crystal frames](examples/pixelforge-crystal-9086-sheet.png)](examples/pixelforge-crystal-9086-sheet.png) | [JSON](examples/pixelforge-crystal-9086.json) |
+| Flower Meadow | 3360 | [![Six tile frames](examples/pixelforge-tile-3360-sheet.png)](examples/pixelforge-tile-3360-sheet.png) | [JSON](examples/pixelforge-tile-3360.json) |
+
+## Localization
+
+English, 简体中文, 繁體中文, 日本語, 한국어 and Español are included. On first visit, PixelForge checks `navigator.languages` in preference order and then `navigator.language`. Chinese script tags take priority over regions. English is the default and fallback for unsupported languages and missing strings. The globe menu saves an explicit preference and updates the document language without resetting the editor.
+
+## Develop and test
+
+- `npm test` runs the generator, project, example and translation tests.
+- `npm run build` checks TypeScript and builds a static site in `dist/`.
+- `npm run test:browser` tests that build with Playwright using an installed Google Chrome. For a locally installed Playwright Chromium, set `PIXELFORGE_BROWSER=chromium`. The tests start a temporary local server, isolate browser storage and write screenshots and downloads under `output/playwright/pixelforge/`.
+- `npm run check` checks formatting, runs the unit tests, builds and runs the browser suite. `npm run format` applies the formatter.
+
+Contributions are welcome. Procedural drawing lives in [art.ts](src/art.ts), state and file validation in [project.ts](src/project.ts), and pixel output in [render.ts](src/render.ts). To improve a translation, edit the corresponding [locale file](src/locales/), match the English keys and preserve placeholders such as `{n}`. Include tests for changed behavior and run the complete check before submitting.
+
+## License
+
+[MIT](LICENSE) © PixelForge contributors. The editor bundles [Inter](public/licenses/inter.txt) and [Lucide icons](public/licenses/lucide.txt) under their respective licenses.

@@ -1,0 +1,262 @@
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CloudCheck,
+  CodeXml,
+  CopyPlus,
+  Dices,
+  Download,
+  Eraser,
+  Film,
+  FolderOpen,
+  FileBox,
+  Grid2x2,
+  Grid3x3,
+  Hand,
+  Image,
+  Keyboard,
+  Layers2,
+  Minus,
+  MonitorPlay,
+  PaintBucket,
+  Palette,
+  Pause,
+  Pencil,
+  Pipette,
+  Play,
+  Plus,
+  Redo2,
+  RefreshCw,
+  Scan,
+  Sparkles,
+  Trash2,
+  Undo2,
+  WandSparkles,
+  X,
+  Globe,
+  createElement,
+  type IconNode,
+} from 'lucide'
+import { KINDS, SIZE, THEMES } from './art.ts'
+import { languages, type Key } from './i18n.ts'
+
+const icons = {
+  openProject: FolderOpen,
+  project: FileBox,
+  saved: CloudCheck,
+  shortcuts: Keyboard,
+  language: Globe,
+  down: ChevronDown,
+  export: Download,
+  generator: WandSparkles,
+  generate: Sparkles,
+  randomSeed: Dices,
+  refresh: RefreshCw,
+  brush: Pencil,
+  eraser: Eraser,
+  fill: PaintBucket,
+  picker: Pipette,
+  hand: Hand,
+  undo: Undo2,
+  redo: Redo2,
+  grid: Grid3x3,
+  zoomIn: Plus,
+  zoomOut: Minus,
+  fit: Scan,
+  timeline: Film,
+  previous: ChevronLeft,
+  next: ChevronRight,
+  play: Play,
+  pause: Pause,
+  onion: Layers2,
+  duplicate: CopyPlus,
+  deleteFrame: Trash2,
+  addFrame: Plus,
+  preview: MonitorPlay,
+  tilePreview: Grid2x2,
+  palette: Palette,
+  check: Check,
+  single: Image,
+  sheet: Film,
+  data: CodeXml,
+  close: X,
+} satisfies Record<string, IconNode>
+export type Icon = keyof typeof icons
+export const icon = (name: Icon) =>
+  createElement(icons[name], {
+    width: 19,
+    height: 19,
+    'stroke-width': 1.85,
+    'aria-hidden': 'true',
+    class: 'ico icon-' + name,
+  }).outerHTML
+
+export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+export const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector))
+export const tools = ['brush', 'eraser', 'fill', 'picker', 'hand'] as const
+export type Tool = (typeof tools)[number]
+export const shortcuts: Partial<Record<Key, string>> = {
+  brush: 'B',
+  eraser: 'E',
+  fill: 'G',
+  picker: 'I',
+  hand: 'H',
+  grid: 'Shift + G',
+  onion: 'O',
+  undo: 'Ctrl / ⌘ + Z',
+  redo: 'Ctrl / ⌘ + Shift + Z',
+  previous: '[',
+  next: ']',
+  play: 'Space',
+}
+const label = (key: Key) => '<span data-text="' + key + '"></span>'
+const button = (key: Icon & Key, cls = '') =>
+  `<button id="${key}" class="icon-btn ${cls}" data-label="${key}">${icon(key)}</button>`
+const divider = '<i class="divider"></i>'
+const title = (k: Icon & Key) => `<h2>${icon(k)}${label(k)}</h2>`
+const pixels = '<canvas width="48" height="48" aria-hidden="true"></canvas>'
+export const panels = ['generator', 'preview', 'palette'] as const
+export const exportsList = ['single', 'sheet', 'data', 'project'] as const
+
+export function mount() {
+  $('app').innerHTML = `
+    <header>
+      <div class="brand"><img width="30" height="34" alt="" src="./flame.svg">PixelForge</div>
+      ${divider}
+      <div class="identity"><strong id="name"></strong><span id="status">${icon('saved')}<span></span></span></div>
+      <div class="spacer"></div>
+      <input type="file" id="projectFile" accept=".pixelforge" hidden>
+      ${button('openProject')}
+      ${button('shortcuts')}
+      <label class="language select">${icon('language')}<span id="languageName"></span>${icon('down')}
+        <select id="language" data-label="language">${Object.entries(languages)
+          .map(([key, name]) => `<option lang="${key}" value="${key}">${name}</option>`)
+          .join('')}
+        </select>
+      </label>
+      <div class="export-wrap">
+        <button id="export" class="primary" aria-expanded="false" aria-controls="exportMenu">
+          ${icon('export')}${label('export')}${icon('down')}
+        </button>
+        <div id="exportMenu" hidden>
+          ${exportsList
+            .map(
+              (key) => `<button id="${key}">${icon(key)}
+            <span>${label(key)}<small id="${key}Info"></small></span></button>`,
+            )
+            .join('')}
+        </div>
+      </div>
+    </header>
+
+    <nav class="mobile-nav">
+      ${panels.map((k) => `<button data-panel="${k}">${icon(k)}${label(k)}</button>`).join('')}
+    </nav>
+    <aside id="generator" class="panel">
+      ${title('generator')}
+      <h3>${label('assetType')}</h3>
+      <div class="kinds">
+        ${KINDS.map((k) => `<button data-kind="${k}">${pixels}${label(k)}</button>`).join('')}
+      </div>
+      <form id="seedForm" novalidate>
+        <label for="seed" class="caption">${label('seed')}</label>
+        <div class="seed-row">
+          <input id="seed" type="text" inputmode="numeric" maxlength="12" autocomplete="off" spellcheck="false">
+          <button id="randomSeed" class="icon-btn" type="button" data-label="randomSeed">${icon('randomSeed')}</button>
+        </div>
+        <button id="generate" class="primary" type="submit">${icon('generate')}${label('generate')}</button>
+      </form>
+      <section class="variations">
+        <div class="row"><h2>${label('variations')}</h2>${button('refresh')}</div>
+        <div id="suggestions">
+          ${[0, 1, 2, 3].map((i) => `<button data-sample="${i}">${pixels}</button>`).join('')}
+        </div>
+      </section>
+    </aside>
+
+    <main>
+      <div id="toolbar" data-aria="tools" role="group">
+        ${tools.map((tool) => button(tool)).join('')}
+        ${divider}
+        <label class="size select">
+          <i id="brushDot"></i><span id="sizeLabel"></span>${icon('down')}
+          <select id="size" data-label="size">
+            ${[1, 2, 3, 4, 5, 8].map((n) => `<option value="${n}">${n} px</option>`).join('')}
+          </select>
+        </label>
+        <div class="spacer"></div>
+        <button id="mobileColor" data-label="palette"></button>
+        ${button('undo')}${button('redo')}
+      </div>
+      <div id="viewport">
+        <div id="drawing" class="checker">
+          <canvas id="ghost" aria-hidden="true"></canvas>
+          <canvas id="canvas" width="${SIZE}" height="${SIZE}" tabindex="0" aria-describedby="canvasHelp"></canvas>
+          <div id="lines" hidden></div>
+          <div id="cursor" hidden></div>
+          <i></i><i></i><i></i><i></i>
+        </div>
+        <span class="sr" id="canvasHelp" data-text="canvasHelp"></span>
+      </div>
+      <div id="viewbar">
+        <span class="dimensions">${SIZE} × ${SIZE} px</span>
+        <span id="position"></span>
+        <div class="spacer"></div>
+        ${button('grid')}${divider}${button('zoomOut')}<span id="zoom"></span>${button('zoomIn')}${button('fit')}
+      </div>
+      <section class="timeline">
+        <div class="row">
+          ${title('timeline')}<span id="counter"></span>
+          <div class="transport">${button('previous')}${button('play')}${button('next')}</div>
+          <div class="row-actions">
+            ${button('onion')}${divider}${button('duplicate')}${button('deleteFrame')}
+          </div>
+        </div>
+        <div id="strip"><div id="frames"></div>${button('addFrame')}</div>
+      </section>
+    </main>
+
+    <aside class="inspector">
+      <section id="preview" class="panel">
+        <div class="row">${title('preview')}${button('tilePreview')}</div>
+        <div class="preview-box checker"><canvas id="previewCanvas"></canvas></div>
+        <div class="speed">
+          <button id="previewToggle" class="icon-btn"></button>
+          <input type="range" id="fps" min="1" max="24" data-label="fps">
+          <output id="fpsValue" for="fps"></output>
+        </div>
+      </section>
+      <section id="palette" class="panel">
+        ${title('palette')}
+        <label class="select theme">
+          <span id="themeLabel"></span>${icon('down')}
+          <select id="theme" data-label="palette">
+            ${[...THEMES, 'custom'].map((k, i) => `<option value="${i}" data-text="${k}" ${i === 4 ? 'disabled' : ''}></option>`).join('')}
+          </select>
+        </label>
+        <div id="swatches">
+          ${Array.from({ length: 24 }, (_, i) => `<button data-color="${i + 1}"></button>`).join('')}
+        </div>
+        <div class="color-editor">
+          <label id="nativePicker"><input type="color" id="color" data-label="editColor"></label>
+          <input id="hex" type="text" data-label="hex" maxlength="7" autocomplete="off" spellcheck="false">
+          <button id="editColor" data-label="editColor" class="icon-btn">${icon('brush')}</button>
+        </div>
+      </section>
+    </aside>
+
+    <dialog id="help">
+      <div class="row">${title('shortcuts')}${button('close')}</div>
+      <dl>${Object.entries(shortcuts)
+        .map(
+          ([key, val]) =>
+            `<div><dt>${label(key as Key)}</dt><dd><kbd>${val === 'Space' ? label('space') : val}</kbd></dd></div>`,
+        )
+        .join('')}</dl>
+      <p data-text="canvasHelp"></p>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+  `
+}
