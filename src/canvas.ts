@@ -145,6 +145,10 @@ export function attachCanvas(options: DrawingOptions) {
     last = p
   }
   function end() {
+    const id = pointer
+    pointer = null
+    pan = false
+    if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
     if (before) {
       const frame = options.project().frames[before.current]
       const prev = before.frames[before.current]
@@ -152,8 +156,20 @@ export function attachCanvas(options: DrawingOptions) {
       before = undefined
     }
     if (cursorPoint && !inside(cursorPoint)) cursor()
-    pointer = null
-    pan = false
+  }
+  function interrupt() {
+    end()
+    cursor()
+  }
+  function cancel() {
+    // Esc rolls back only this stroke, leaving the undo and redo stacks intact.
+    if (before) {
+      options.project().frames[before.current].set(before.frames[before.current])
+      before = undefined
+      draw()
+      options.previewStroke()
+    }
+    interrupt()
   }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onpointerdown = (e) => {
@@ -180,6 +196,8 @@ export function attachCanvas(options: DrawingOptions) {
   }
   canvas.onpointermove = (e) => {
     if (!e.isPrimary) return
+    // Capture can disappear before gotpointercapture, without a corresponding loss event.
+    if (pointer === e.pointerId && (!canvas.hasPointerCapture(pointer) || !e.buttons)) return interrupt()
     if (pan && pointer === e.pointerId) {
       offset = { x: e.clientX - start.x, y: e.clientY - start.y }
       layout()
@@ -189,24 +207,34 @@ export function attachCanvas(options: DrawingOptions) {
     cursor(p)
     if (pointer === e.pointerId && before) stroke(p, !!(e.buttons & 2))
   }
-  canvas.onpointerleave = () => cursor()
+  canvas.onpointerleave = (e) => {
+    if (pointer === e.pointerId && !canvas.hasPointerCapture(pointer)) end()
+    cursor()
+  }
   canvas.onlostpointercapture = (e) => {
-    if (pointer === e.pointerId) end()
+    if (pointer === e.pointerId) interrupt()
   }
   canvas.onpointerup = (e) => {
     if (pointer !== e.pointerId) return
     const p = point(e)
-    if (before && !pan) stroke(p, e.button === 2)
+    if (before && canvas.hasPointerCapture(pointer)) stroke(p, e.button === 2)
     end()
     if (e.pointerType === 'touch') cursor()
   }
   canvas.onpointercancel = (e) => {
-    if (pointer === e.pointerId) end()
+    if (pointer === e.pointerId) interrupt()
   }
   canvas.onfocus = () => cursor(keyPoint)
-  canvas.onblur = () => cursor()
+  canvas.onblur = interrupt
+  window.addEventListener('blur', interrupt)
   canvas.onkeydown = (e) => {
-    if (pointer !== null) return
+    if (pointer !== null) {
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault()
+        cancel()
+      }
+      return
+    }
     const key = e.key
     if (key.startsWith('Arrow')) {
       e.preventDefault()

@@ -641,6 +641,129 @@ async function wrappedDrawing() {
   )
 }
 
+async function interruptedStrokes() {
+  const page = await open({ reducedMotion: 'reduce' })
+  const canvas = page.locator('#canvas')
+  const box = await canvas.boundingBox()
+  const at = (x, y) => [box.x + ((x + 0.5) * box.width) / 48, box.y + ((y + 0.5) * box.height) / 48]
+  const move = (x, y) => page.mouse.move(...at(x, y))
+  const press = (key) => page.keyboard.press(key)
+  const wrapping = () => page.getAttribute('#wrapEdges', 'aria-pressed')
+  await canvas.evaluate((el) => {
+    el.addEventListener('pointerdown', (e) => (el.dataset.testPointer = String(e.pointerId)))
+  })
+  const captured = () => canvas.evaluate((el) => el.hasPointerCapture(Number(el.dataset.testPointer)))
+  const release = () => canvas.evaluate((el) => el.releasePointerCapture(Number(el.dataset.testPointer)))
+  const start = async () => {
+    await move(46, 12)
+    await page.mouse.down()
+    await move(50, 12)
+    assert.ok(await captured())
+  }
+  const returnAndLift = async () => {
+    await move(9, 34)
+    await page.mouse.up()
+  }
+  await page.click('#addFrame')
+  await page.click('#wrapEdges')
+  await page.click('#tilePreview')
+  const blank = await state(page)
+  const five = structuredClone(blank)
+  for (const x of [46, 47, 0, 1, 2]) five.frames[1][12 * 48 + x] = 10
+
+  // Cancelling a live stroke must preserve a pre-existing redo branch.
+  await page.mouse.click(...at(6, 7))
+  const marker = await state(page)
+  await press('Control+z')
+  await start()
+  for (const key of ['w', 'Control+z', ']']) await press(key)
+  assert.equal(await wrapping(), 'true')
+  assert.deepEqual(await state(page), blank)
+  assert.equal((await pixel(page, 2, 12))[3], 255)
+  await press('Escape')
+  assert.equal(await captured(), false)
+  assert.equal((await pixel(page, 2, 12))[3], 0)
+  assert.equal((await pixel(page, 50, 60, '#previewCanvas'))[3], 0)
+  await returnAndLift()
+  assert.deepEqual(await state(page), blank)
+  await press('Control+Shift+z')
+  assert.deepEqual(await state(page), marker)
+  await press('Control+z')
+
+  // Losing focus commits only the sampled segment. A late release must not draw on another frame.
+  await start()
+  await press('Tab')
+  assert.equal(await captured(), false)
+  assert.deepEqual(await state(page), five)
+  await press(']')
+  assert.equal((await state(page)).current, 2)
+  await returnAndLift()
+  await press('[')
+  assert.deepEqual(await state(page), five)
+  await press('Control+z')
+  assert.deepEqual(await state(page), blank)
+  await press('Control+Shift+z')
+  assert.deepEqual(await state(page), five)
+  await press('Control+z')
+
+  for (const mode of ['lost', 'cancel', 'noButtons']) {
+    await start()
+    if (mode === 'lost') await release()
+    else {
+      const pointerId = Number(await canvas.getAttribute('data-test-pointer'))
+      const [clientX, clientY] = at(9, 34)
+      await canvas.dispatchEvent(mode === 'cancel' ? 'pointercancel' : 'pointermove', {
+        pointerId,
+        isPrimary: true,
+        pointerType: 'mouse',
+        buttons: 0,
+        clientX,
+        clientY,
+      })
+    }
+    await returnAndLift()
+    assert.deepEqual(await state(page), five, mode)
+    await press('Control+z')
+    assert.deepEqual(await state(page), blank, mode)
+  }
+
+  // Chrome sends no lostpointercapture if capture was released before the first move.
+  await move(46, 12)
+  await page.mouse.down()
+  await release()
+  await move(50, 12)
+  await page.mouse.up()
+  await press('w')
+  assert.equal(await wrapping(), 'false')
+  await move(9, 34)
+  const dot = structuredClone(blank)
+  dot.frames[1][12 * 48 + 46] = 10
+  assert.deepEqual(await state(page), dot)
+  assert.equal((await pixel(page, 9, 34))[3], 0)
+  await press('Control+z')
+  assert.deepEqual(await state(page), blank)
+
+  // Ordinary erasing must also stop on window blur, with one undo step.
+  await page.click('#fill')
+  await page.mouse.click(...at(24, 24))
+  const solid = await state(page)
+  await page.click('#eraser')
+  await start()
+  await press('Escape')
+  await returnAndLift()
+  assert.deepEqual(await state(page), solid)
+  await start()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await returnAndLift()
+  const clipped = structuredClone(solid)
+  for (const x of [46, 47]) clipped.frames[1][12 * 48 + x] = 0
+  assert.deepEqual(await state(page), clipped)
+  await press('Control+z')
+  assert.deepEqual(await state(page), solid)
+  await page.context().close()
+  console.log('✓ Esc rollback, focus and capture loss, stray hover, shortcuts, frame safety and history')
+}
+
 async function touch() {
   const page = await open({
     hasTouch: true,
@@ -697,6 +820,7 @@ try {
   await desktop()
   await sheets()
   await wrappedDrawing()
+  await interruptedStrokes()
   await touch()
   await locales()
   assert.deepEqual(errors, [])
