@@ -24,6 +24,14 @@ The browser keeps one autosaved project per origin. Generating, changing asset t
 
 Click **Timeline** or press **F** for frame tools. Flip or rotate the selected frame without changing its palette. Move the frame earlier or later, or reverse the entire sequence. Each action is one undo step. **Ping-pong loop** turns frames 1, 2, 3, 4 into 1, 2, 3, 4, 3, 2. The return frames are editable copies. Start with 3–13 frames to stay within the 24-frame limit.
 
+### Replace a color index
+
+Select a swatch in **Palette** and click **Replace color index**, or press **C**. The selected swatch becomes the source. Choose the target in the second grid. The numbered slots stay distinct even when two hex values match. Index 0 is reserved for transparency and cannot be selected.
+
+Try **10 → 21** on the first frame of the oak at seed **4820**. **Current frame** matches 232 pixels. Switch to **All frames** to match 1,372 pixels across six frames. Compare Before and After and use the arrows to check other matching frames. Browsing the preview keeps your timeline selection in place.
+
+**Replace** changes the matching pixels in one undo step. It preserves the palette, frame order and FPS. **Cancel** or **Esc** discards the preview. If Replace is unavailable, check that the target is different and the source occurs in the chosen scope. Use **Tab** between groups, arrow keys to change the selection and **Space** to select a focused swatch.
+
 ### Mirror strokes
 
 Use **Mirror** beside the brush size, on the second toolbar row on phones. Toggle **X** for left and right, **Y** for top and bottom, or both for four-way symmetry. Both start off. With both on, try a 1 px pencil on a blank frame at `(2, 3)`. The other marks land at `(45, 3)`, `(2, 44)` and `(45, 44)`, counting from zero at the top left.
@@ -63,6 +71,7 @@ Download both the sprite sheet and frame data for an engine import. Use nearest-
 | Mirror left and right, top and bottom | X, Y |
 | Wrap edges | W |
 | Pixel grid, onion skin | Shift+G, O |
+| Replace color index | C |
 | Frame tools | F |
 | Flip horizontally or vertically | Shift+H or Shift+V |
 | Rotate right or left by 90° | R or Shift+R |

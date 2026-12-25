@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   ArrowRightLeft,
+  Replace,
   ArrowUpDown,
   MoveLeft,
   MoveRight,
@@ -99,6 +100,7 @@ const icons = {
   preview: MonitorPlay,
   tilePreview: Grid2x2,
   palette: Palette,
+  replaceColor: Replace,
   check: Check,
   single: Image,
   sheet: Film,
@@ -131,6 +133,7 @@ export const shortcuts: Partial<Record<Key, string>> = {
   wrapEdges: 'W',
   onion: 'O',
   frameTools: 'F',
+  replaceColor: 'C',
   flipX: 'Shift + H',
   flipY: 'Shift + V',
   rotateRight: 'R',
@@ -149,6 +152,22 @@ const title = (k: Icon & Key) => `<h2>${icon(k)}${label(k)}</h2>`
 const pixels = '<canvas width="48" height="48" aria-hidden="true"></canvas>'
 export const panels = ['generator', 'preview', 'palette'] as const
 export const exportsList = ['single', 'sheet', 'data', 'project'] as const
+
+function indexChoices(name: 'replaceSource' | 'replaceTarget') {
+  return `<section>
+    <div class="index-heading">
+      <h3 id="${name}Label">${label(name)}</h3>
+      <span id="${name}Value"></span>
+    </div>
+    <div class="index-choices" role="radiogroup" aria-labelledby="${name}Label" id="${name}">
+      ${Array.from(
+        { length: 24 },
+        (_, i) =>
+          `<label><input type="radio" name="${name}" value="${i + 1}"><span>${i + 1}</span></label>`,
+      ).join('')}
+    </div>
+  </section>`
+}
 
 export function mount() {
   $('app').innerHTML = `
@@ -293,8 +312,46 @@ export function mount() {
           <input id="hex" type="text" data-label="hex" maxlength="7" autocomplete="off" spellcheck="false">
           <button id="editColor" data-label="editColor" class="icon-btn">${icon('brush')}</button>
         </div>
+        <button id="replaceColor" data-label="replaceColor" aria-haspopup="dialog" aria-controls="replaceDialog" aria-keyshortcuts="C">
+          ${icon('replaceColor')}${label('replaceColor')}
+        </button>
       </section>
     </aside>
+
+    <dialog id="replaceDialog" aria-labelledby="replaceHeading">
+      <div class="row">
+        <h2 id="replaceHeading">${icon('replaceColor')}${label('replaceColor')}</h2>
+        <button class="icon-btn" id="replaceClose" data-label="close">${icon('close')}</button>
+      </div>
+      <div id="replaceScope" role="radiogroup" data-aria="replaceScope">
+        <label><input type="radio" id="replaceCurrent" name="replaceScope" value="current" autofocus>${label('single')}<b id="replaceFrame"></b></label>
+        <label><input type="radio" id="replaceAll" name="replaceScope" value="all">${label('allFrames')}<b id="replaceTotal"></b></label>
+      </div>
+      <div class="index-pair">
+        ${indexChoices('replaceSource')}
+        ${indexChoices('replaceTarget')}
+      </div>
+      <div class="replace-preview">
+        <div><canvas class="checker" id="replaceBefore" data-aria="replaceBefore" role="img"></canvas>${label('replaceBefore')}</div>
+        <div class="replace-navigation">
+          <span id="replacePreviewFrame" aria-live="polite"></span>
+          <div id="replaceBrowse">
+            <button id="replacePrevious" class="icon-btn" data-label="replacePrevious">${icon('previous')}</button>
+            <button id="replaceNext" class="icon-btn" data-label="replaceNext">${icon('next')}</button>
+          </div>
+          ${icon('later')}
+        </div>
+        <div><canvas class="checker" id="replaceAfter" data-aria="replaceAfter" role="img"></canvas>${label('replaceAfter')}</div>
+      </div>
+      <div class="replace-summary" role="status" aria-atomic="true">
+        <div><span id="replaceMatches"></span><span id="replaceAffected"></span></div>
+        <p id="replaceHint"></p>
+      </div>
+      <div class="replace-actions">
+        <button id="replaceCancel">${label('cancel')}</button>
+        <button id="replaceApply" class="primary" disabled aria-describedby="replaceHint">${label('replaceApply')}</button>
+      </div>
+    </dialog>
 
     <dialog id="frameDialog" aria-labelledby="frameHeading">
       <div class="row"><h2 id="frameHeading">${icon('timeline')}${label('frameTools')}</h2>

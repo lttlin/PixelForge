@@ -50,6 +50,8 @@ const pixel = (page, x, y, selector = '#canvas') =>
 async function checkLayout(page, locale) {
   const failures = await page.evaluate(async () => {
     await document.fonts.ready
+    // Let the canvas ResizeObserver fit the drawing after a viewport change.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const issues = []
     if (document.documentElement.scrollWidth > innerWidth) issues.push('document')
     const targets =
@@ -110,6 +112,35 @@ async function locales() {
       Array.from(document.querySelectorAll('[data-text]'), (e) => [e.dataset.text, e.textContent]),
     )
     for (const [key, value] of actual) assert.equal(value, dict[key])
+    assert.equal(await page.getAttribute('#replaceColor', 'aria-label'), dict.replaceColor)
+    assert.equal(await page.getAttribute('#replaceScope', 'aria-label'), dict.replaceScope)
+    assert.equal(await page.getAttribute('#replaceNext', 'aria-label'), dict.replaceNext)
+    await page.setViewportSize({ width: 1280, height: 760 })
+    await page.click('#replaceColor')
+    assert.equal(
+      await page.getAttribute('#replaceTarget input[value="10"]', 'aria-label'),
+      dict.swatch.replace('{n}', '10').replace('{hex}', '#35B65E'),
+    )
+    assert.equal(await page.textContent('#replaceHint'), dict.replacePick)
+    await page.click('#replaceTarget input[value="21"]')
+    await page.click('#replaceAll')
+    for (const [width, height] of [
+      [1280, 760],
+      [390, 844],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height })
+      await checkLayout(page, locale)
+      assert.ok(
+        await page
+          .locator('#replaceDialog')
+          .evaluate(
+            (el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1,
+          ),
+        locale + ' dialog overflow at ' + width,
+      )
+    }
+    await page.click('#replaceClose')
     assert.equal(await page.getAttribute('#brush', 'aria-label'), dict.brush)
     for (const axis of ['X', 'Y']) {
       const id = 'mirror' + axis
@@ -903,6 +934,190 @@ async function interruptedStrokes() {
   console.log('✓ Esc rollback, focus and capture loss, stray hover, shortcuts, frame safety and history')
 }
 
+async function replaceColors() {
+  const page = await open({ reducedMotion: 'reduce' })
+  const key = (value) => page.keyboard.press(value)
+  const focused = () => page.evaluate(() => document.activeElement.id)
+  const file = async (buffer) => {
+    await page.setInputFiles('#projectFile', {
+      name: 'test.pixelforge',
+      mimeType: 'application/octet-stream',
+      buffer,
+    })
+    await page.waitForFunction(() => !document.getElementById('openProject').disabled)
+  }
+  const original = await state(page)
+  original.current = 1
+  original.fps = 13
+  original.frames = Array.from({ length: 4 }, () => Array(48 * 48).fill(0))
+  original.frames[0][0] = 11
+  original.frames[1].splice(0, 4, 10, 11, 0, 10)
+  original.frames[3][5] = 10
+  original.colors[9] = '#ff0000'
+  original.colors[10] = '#FF0000'
+  original.colors[0] = '#00ff00'
+  await file(Buffer.from(JSON.stringify(original)))
+  assert.deepEqual(await state(page), original)
+  const red = [255, 0, 0, 255]
+  const green = [0, 255, 0, 255]
+  await page.focus('#canvas')
+  await key('c')
+  assert.equal(await focused(), 'replaceCurrent')
+  assert.equal(
+    await page.textContent('#replaceMatches'),
+    dictionaries.en.replaceMatches.replace('{n}', '2'),
+  )
+  assert.equal(await page.textContent('#replaceHint'), dictionaries.en.replacePick)
+  assert.ok(await page.isDisabled('#replaceApply'))
+  await key('ArrowRight')
+  await key('Tab')
+  await key('ArrowRight')
+  assert.ok(await page.isChecked('#replaceSource input[value="11"]'))
+  await key('ArrowLeft')
+  await key('Tab')
+  await key('Space')
+  assert.equal(
+    await page.textContent('#replaceMatches'),
+    dictionaries.en.replaceMatches.replace('{n}', '3'),
+  )
+  assert.equal(
+    await page.textContent('#replaceAffected'),
+    dictionaries.en.replaceAffected.replace('{n}', '2'),
+  )
+  assert.deepEqual(await pixel(page, 0, 0, '#replaceBefore'), red)
+  assert.deepEqual(await pixel(page, 0, 0, '#replaceAfter'), green)
+  assert.deepEqual(await pixel(page, 1, 0, '#replaceAfter'), red)
+  assert.deepEqual(await pixel(page, 2, 0, '#replaceAfter'), [0, 0, 0, 0])
+  assert.deepEqual(await pixel(page, 0, 0), red)
+  await key('Tab')
+  await key('Tab')
+  assert.equal(await focused(), 'replaceNext')
+  await key('Enter')
+  assert.equal(await page.textContent('#replacePreviewFrame'), 'Frame 4')
+  assert.deepEqual(await pixel(page, 5, 0, '#replaceAfter'), green)
+  for (const shortcut of [']', 'Control+z', 'r', 'x']) await key(shortcut)
+  assert.deepEqual(await state(page), original)
+  await key('Escape')
+  assert.equal(await focused(), 'canvas')
+  assert.deepEqual(await state(page), original)
+  assert.equal(await page.getAttribute('#mirrorX', 'aria-pressed'), 'false')
+
+  // A fresh dialog always starts with current frame and no destination.
+  await key('c')
+  assert.ok(await page.isChecked('#replaceCurrent'))
+  assert.ok(await page.isDisabled('#replaceApply'))
+  for (const stroke of ['Tab', 'Tab', 'Space', 'Tab', 'Tab']) await key(stroke)
+  assert.equal(await focused(), 'replaceApply')
+  await key('Enter')
+  assert.equal(await focused(), 'canvas')
+  const one = structuredClone(original)
+  one.frames[1][0] = one.frames[1][3] = 1
+  assert.deepEqual(await state(page), one)
+  assert.deepEqual(await pixel(page, 0, 0), green)
+  await key('Control+z')
+  assert.deepEqual(await state(page), original)
+
+  // Invalid choices and cancellation preserve the redo branch.
+  await page.click('#replaceColor')
+  await page.click('#replaceTarget input[value="10"]')
+  assert.equal(await page.textContent('#replaceHint'), dictionaries.en.replaceSame)
+  assert.ok(await page.isDisabled('#replaceApply'))
+  await page.click('#replaceSource input[value="24"]')
+  assert.equal(await page.textContent('#replaceHint'), dictionaries.en.replaceNone)
+  assert.ok(await page.isDisabled('#replaceApply'))
+  await page.click('#replaceSource input[value="11"]')
+  assert.ok(await page.isEnabled('#replaceApply'))
+  await page.click('#replaceCancel')
+  assert.equal(await focused(), 'replaceColor')
+  assert.deepEqual(await state(page), original)
+  await page.click('#redo')
+  assert.deepEqual(await state(page), one)
+  await page.click('#undo')
+
+  // Equal RGB values must still produce a real, serializable index change.
+  await page.click('#replaceColor')
+  await page.click('#replaceAll')
+  await page.click('#replaceTarget input[value="11"]')
+  assert.equal(await page.textContent('#replaceHint'), dictionaries.en.replaceIdentical)
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'languages', { get: () => ['zh-Hant-HK'] })
+    window.dispatchEvent(new Event('languagechange'))
+  })
+  assert.equal(await page.textContent('#replaceHint'), dictionaries['zh-TW'].replaceIdentical)
+  assert.ok(await page.isChecked('#replaceAll'))
+  assert.ok(await page.isChecked('#replaceTarget input[value="11"]'))
+  await page.click('#replaceApply')
+  const all = structuredClone(original)
+  all.frames[1][0] = all.frames[1][3] = all.frames[3][5] = 11
+  assert.deepEqual(await state(page), all)
+  await page.click('#undo')
+  assert.deepEqual(await state(page), original)
+  await page.click('#redo')
+  assert.deepEqual(await state(page), all)
+  assertPixels(PNG.sync.read((await take(page, 'sheet')).bytes), all.frames, all.colors)
+  const data = JSON.parse((await take(page, 'data')).bytes.toString())
+  assert.equal(data.fps, 13)
+  assert.ok(data.frames.every((f) => f.durationMs === 76.923))
+  const project = await take(page, 'project')
+  assert.deepEqual(JSON.parse(project.bytes.toString()), all)
+  await page.click('#undo')
+  await file(project.bytes)
+  assert.deepEqual(await state(page), all)
+  await page.reload()
+  await page.waitForSelector('#drawing[style]')
+  assert.deepEqual(await state(page), all)
+  await page.context().close()
+  console.log(
+    '✓ Index previews, scope, keyboard focus, cancellation, equal RGB, history, exports and v1 reload',
+  )
+}
+
+async function replaceOnPhones() {
+  for (const [width, height, locale] of [
+    [320, 568, 'es'],
+    [390, 844, 'zh-CN'],
+  ]) {
+    const page = await open({ viewport: { width, height }, isMobile: true, hasTouch: true, locale })
+    await page.tap('#addFrame')
+    const original = await state(page)
+    await page.tap('#mobileColor')
+    await page.tap('#replaceColor')
+    await page.tap('#replaceTarget input[value="21"]')
+    assert.ok(await page.isDisabled('#replaceApply'))
+    assert.equal(await page.textContent('#replaceHint'), dictionaries[locale].replaceNone)
+    await page.tap('#replaceAll')
+    assert.ok(await page.isEnabled('#replaceApply'))
+    assert.equal(
+      await page.textContent('#replaceMatches'),
+      dictionaries[locale].replaceMatches.replace('{n}', '1372'),
+    )
+    assert.equal(
+      await page.textContent('#replacePreviewFrame'),
+      dictionaries[locale].frame.replace('{n}', '1'),
+    )
+    await page.tap('#replacePrevious')
+    assert.equal(
+      await page.textContent('#replacePreviewFrame'),
+      dictionaries[locale].frame.replace('{n}', '7'),
+    )
+    await checkLayout(page, locale)
+    const visible = await page
+      .locator('#replaceDialog')
+      .evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)
+    assert.ok(visible, 'dialog must fit at ' + width + 'px')
+    await page.tap('#replaceApply')
+    const edited = structuredClone(original)
+    edited.frames = original.frames.map((f) => f.map((c) => (c === 10 ? 21 : c)))
+    assert.deepEqual(await state(page), edited)
+    await page.tap('#undo')
+    assert.deepEqual(await state(page), original)
+    await page.context().close()
+  }
+  console.log(
+    '✓ Touch replacement on 320 and 390px screens, blank frame recovery and exact all-frame results',
+  )
+}
+
 async function touch() {
   const page = await open({
     hasTouch: true,
@@ -975,6 +1190,8 @@ try {
   await mirroredDrawing()
   await interruptedStrokes()
   await touch()
+  await replaceColors()
+  await replaceOnPhones()
   await locales()
   assert.deepEqual(errors, [])
   console.log('✓ No browser errors')

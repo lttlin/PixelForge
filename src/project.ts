@@ -56,6 +56,38 @@ export function fill(frame: Frame, start: number, color: number) {
   }
 }
 
+// Keep the original project untouched while choosing a destination. Only the
+// frames that actually contain this index need a new pixel buffer.
+export function planReplacement(
+  project: Project,
+  source: number,
+  target: number | null,
+  scope: 'current' | 'all',
+) {
+  const { colors, frames, current } = project
+  const affected: number[] = []
+  let matches = 0
+  const next = frames.slice()
+  const validTarget = target !== null && within(target, 1, colors.length) && source !== target
+  if (within(source, 1, colors.length) && (scope === 'current' || scope === 'all')) {
+    frames.forEach((frame, index) => {
+      if (scope === 'current' && index !== current) return
+      let count = 0
+      for (let i = 0; i < frame.length; i++) {
+        if (frame[i] !== source) continue
+        if (validTarget) {
+          if (!count) next[index] = frame.slice()
+          next[index][i] = target
+        }
+        count++
+      }
+      if (count) affected.push(index)
+      matches += count
+    })
+  }
+  return { matches, affected, frames: matches && validTarget ? next : null }
+}
+
 export function serialize(p: Project) {
   return JSON.stringify({ version: 1, ...p, frames: p.frames.map((f) => Array.from(f)) })
 }

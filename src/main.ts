@@ -21,6 +21,7 @@ import { download, paint, png } from './render.ts'
 import { openSheet, SheetError } from './sheet.ts'
 import { $, all, exportsList, icon, mount, shortcuts, tools, type Tool } from './view.ts'
 import { attachCanvas } from './canvas.ts'
+import { attachReplace } from './replace.ts'
 
 mount()
 const WORK = 'pixelforge.project.v1',
@@ -236,6 +237,22 @@ input('hex').onkeydown = (e) => {
 }
 input('color').onchange = () => recolor(input('color').value)
 
+const replacement = attachReplace({
+  project: () => project,
+  ink: () => ink,
+  t,
+  beforeOpen() {
+    editor.end()
+    pause()
+    menu(false)
+    $('toast').hidden = true
+  },
+  apply(frames) {
+    change(() => (project.frames = frames))
+    if (saved) notify('replaceDone')
+  },
+})
+
 function preview() {
   paint(
     $<HTMLCanvasElement>('previewCanvas'),
@@ -417,6 +434,7 @@ function localize() {
   $('wrapEdges').title += '\n' + t('wrapHelp')
   $('toast').hidden = true
   render(true)
+  if (replacement.dialog.open) replacement.refresh()
 }
 function refreshLanguage() {
   const next = currentLanguage()
@@ -482,6 +500,7 @@ input('projectFile').onchange = async () => {
   if (!file || btn('openProject').disabled) return
   const isPng = file.type === 'image/png' || /\.png$/i.test(file.name)
   btn('openProject').disabled = true
+  btn('replaceColor').disabled = true
   try {
     if (!isPng && file.size > 300000) throw new Error('projectError')
     const imported = isPng ? await openSheet(file, project) : readProject(await file.text())
@@ -497,6 +516,7 @@ input('projectFile').onchange = async () => {
     notify(error instanceof SheetError ? error.key : isPng ? 'pngFormat' : 'projectError')
   } finally {
     btn('openProject').disabled = false
+    btn('replaceColor').disabled = false
   }
 }
 const frameDialog = $<HTMLDialogElement>('frameDialog')
@@ -530,6 +550,7 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (
+    replacement.dialog.open ||
     frameDialog.open ||
     help.open ||
     e.isComposing ||
