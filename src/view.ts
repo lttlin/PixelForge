@@ -153,7 +153,7 @@ export const exportsList = ['single', 'sheet', 'data', 'project'] as const
 export function mount() {
   $('app').innerHTML = `
     <header>
-      <div class="brand"><img width="30" height="34" alt="" src="./flame.svg">PixelForge</div>
+      <div class="brand"><img width="30" height="34" alt="" src="./flame.svg">SprigFrames</div>
       ${divider}
       <div class="identity"><strong id="name"></strong><span id="status">${icon('saved')}<span></span></span></div>
       <div class="spacer"></div>

@@ -406,7 +406,7 @@ function render(keepPreview = false) {
 
 function localize() {
   document.documentElement.lang = locale
-  document.title = 'PixelForge · ' + t('app')
+  document.title = 'SprigFrames · ' + t('app')
   select('language').value = savedLocale || 'auto'
   $('languageName').textContent = languages[locale]
   all('[data-text]').forEach((el) => (el.textContent = t(el.dataset.text as Key)))

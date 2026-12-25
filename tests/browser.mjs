@@ -1,4 +1,4 @@
-// Exercise the production build in isolated, disposable PixelForge browser contexts.
+// Exercise the production build in isolated, disposable SprigFrames browser contexts.
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'

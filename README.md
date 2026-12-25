@@ -1,23 +1,16 @@
-# PixelForge
+# SprigFrames
 
-**[Live demo ↗](https://lttlin.github.io/PixelForge/)** · [Quick guide](https://lttlin.github.io/tools/pixelforge/) · [All tools](https://lttlin.github.io/)
+**[Animate the oak ↗](https://lttlin.github.io/SprigFrames/)** · [简体中文](README.zh-CN.md) · [Example sprites](#example-sprites) · [MIT license](LICENSE)
 
-[简体中文](README.zh-CN.md) · [Example sprites](#example-sprites) · [MIT license](LICENSE)
+![SprigFrames showing a green oak, six animation frames, generator controls and a 24-color palette](docs/editor.png)
 
-PixelForge is a browser-based pixel art and animation editor for indie games. Start with a reproducible sprite, paint individual frames, and download a sprite sheet with frame coordinates. Generation, drawing, preview and export all run locally. No account, cloud service or API key is required.
+## Six frames of wind
 
-![PixelForge showing a green oak, six animation frames, generator controls and a 24-color palette](docs/editor.png)
+Start with the oak tree at seed **4820**. Leave the trunk alone. Move a few bright leaves in the middle frames, then watch the preview loop. The previous frame stays visible if you turn on onion skin.
 
-## Run locally
+For a different exercise, open a ground tile and paint across the edge with **Wrap edges** on. The neighboring copy catches the rest of the stroke.
 
-Use Node.js 22.18+ and npm. From the repository root, run
-
-```sh
-npm ci
-npm run dev
-```
-
-Open [127.0.0.1:4318](http://127.0.0.1:4318/). To serve the production build, stop the dev server first, then run `npm run build` and `npm run preview`. Both commands that serve the app use the same loopback address and port.
+**Existing projects** · SprigFrames still reads and writes `.pixelforge` files. Keep that file if you plan to edit the palette or timing later.
 
 ## Make a sprite
 
@@ -93,9 +86,20 @@ These original sheets were exported from the editor at 6 FPS. Click a sheet to o
 
 ## Localization
 
-English, 简体中文, 繁體中文, 日本語, 한국어 and Español are included. On first visit, PixelForge checks `navigator.languages` in preference order and then `navigator.language`. Chinese script tags take priority over regions. English is the default and fallback for unsupported languages and missing strings. The globe menu saves an explicit preference and updates the document language without resetting the editor.
+English, 简体中文, 繁體中文, 日本語, 한국어 and Español are included. On first visit, SprigFrames checks `navigator.languages` in preference order and then `navigator.language`. Chinese script tags take priority over regions. English is the default and fallback for unsupported languages and missing strings. The globe menu saves an explicit preference and updates the document language without resetting the editor.
 
 Select **Follow browser** to remove the saved language. Subsequent browser language changes update the editor in place, keeping your frames and undo history.
+
+## Set up the sprite editor
+
+Use Node.js 22.18+ and npm. From the repository root, run
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [127.0.0.1:4318](http://127.0.0.1:4318/). To serve the production build, stop the dev server first, then run `npm run build` and `npm run preview`. Both commands that serve the app use the same loopback address and port.
 
 ## Develop and test
 
@@ -109,3 +113,7 @@ Contributions are welcome. Procedural drawing lives in [art.ts](src/art.ts), sta
 ## License
 
 [MIT](LICENSE) © PixelForge contributors. The editor bundles [Inter](public/licenses/inter.txt) and [Lucide icons](public/licenses/lucide.txt) under their respective licenses.
+
+---
+
+[Field guide](https://lttlin.github.io/tools/sprigframes/) · [Other projects](https://lttlin.github.io/)

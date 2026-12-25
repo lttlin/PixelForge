@@ -1,23 +1,16 @@
-# PixelForge
+# SprigFrames
 
-**[在线试用 ↗](https://lttlin.github.io/PixelForge/)** · [上手示例](https://lttlin.github.io/zh/tools/pixelforge/) · [全部工具](https://lttlin.github.io/zh/)
+**[画一棵会动的树 ↗](https://lttlin.github.io/SprigFrames/)** · [English](README.md) · [原创示例](#原创示例) · [MIT 许可证](LICENSE)
 
-[English](README.md) · [原创示例](#原创示例) · [MIT 许可证](LICENSE)
+![SprigFrames 中文工作台，展示果园橡树、六帧时间轴、生成器和 24 色调色板](docs/editor.zh-CN.png)
 
-PixelForge 是面向独立游戏开发者的浏览器像素素材与动画编辑器。输入种子生成素材，逐帧修改，再导出精灵图和帧坐标。生成、绘制、预览和导出均在本机完成，无需账号、云服务或 API 密钥。
+## 给树梢一点风
 
-![PixelForge 中文工作台，展示果园橡树、六帧时间轴、生成器和 24 色调色板](docs/editor.zh-CN.png)
+选橡树，填入种子 **4820**。树干别动，只挪一挪中间几帧最亮的那簇叶子。打开洋葱皮，对照上一帧，看看循环播放时哪一格跳得太远。
 
-## 本地运行
+换到地砖，打开边缘环绕，让画笔越过画布边界。笔触会从另一头接上。
 
-使用 Node.js 22.18 或更高版本和 npm，在仓库根目录执行
-
-```sh
-npm ci
-npm run dev
-```
-
-打开 [127.0.0.1:4318](http://127.0.0.1:4318/)。要预览生产版本，请先停止开发服务，再依次运行 `npm run build` 和 `npm run preview`。开发和预览服务都只监听本机，共用 4318 端口。
+**旧工程仍可用。** SprigFrames 沿用 `.pixelforge` 文件格式。以后想改调色板或帧速率，记得留一份工程文件。
 
 ## 制作素材
 
@@ -97,6 +90,17 @@ npm run dev
 
 选择「跟随浏览器」会清除手动语言偏好。此后浏览器语言变化时，编辑器会同步更新，保留所有帧和撤销记录。
 
+## 在本机画精灵
+
+使用 Node.js 22.18 或更高版本和 npm，在仓库根目录执行
+
+```sh
+npm ci
+npm run dev
+```
+
+打开 [127.0.0.1:4318](http://127.0.0.1:4318/)。要预览生产版本，请先停止开发服务，再依次运行 `npm run build` 和 `npm run preview`。开发和预览服务都只监听本机，共用 4318 端口。
+
 ## 开发与验证
 
 - `npm test` 运行生成器、工程、示例和翻译测试。
@@ -109,3 +113,7 @@ npm run dev
 ## 许可证
 
 [MIT](LICENSE) © PixelForge contributors。随应用分发的 [Inter 字体](public/licenses/inter.txt) 和 [Lucide 图标](public/licenses/lucide.txt) 遵循各自的许可证。
+
+---
+
+[返回工具集](https://lttlin.github.io/zh/) · [图文指南](https://lttlin.github.io/zh/tools/sprigframes/)
