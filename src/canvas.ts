@@ -22,6 +22,7 @@ export function attachCanvas(options: DrawingOptions) {
   const ghost = $<HTMLCanvasElement>('ghost')
   const size = $<HTMLSelectElement>('size')
   const cursorParts = Array.from($('cursor').querySelectorAll('span'))
+  const mirrors = { x: false, y: false }
   let zoom = 1,
     offset = { x: 0, y: 0 },
     fit = true,
@@ -104,6 +105,26 @@ export function attachCanvas(options: DrawingOptions) {
   function usesBrush() {
     return options.tool() === 'brush' || options.tool() === 'eraser'
   }
+  function activeMirrors() {
+    return usesBrush() && (mirrors.x || mirrors.y) ? mirrors : undefined
+  }
+  function refreshCursor() {
+    const active = activeMirrors()
+    $('mirrorAxisX').hidden = !active?.x
+    $('mirrorAxisY').hidden = !active?.y
+    cursor(cursorPoint)
+  }
+  for (const [axis, id] of [
+    ['x', 'mirrorX'],
+    ['y', 'mirrorY'],
+  ] as const) {
+    $(id).onclick = () => {
+      if (pointer !== null) return
+      mirrors[axis] = !mirrors[axis]
+      $(id).setAttribute('aria-pressed', String(mirrors[axis]))
+      refreshCursor()
+    }
+  }
   function cursor(p?: Point) {
     cursorPoint = p
     const el = $('cursor')
@@ -115,7 +136,7 @@ export function attachCanvas(options: DrawingOptions) {
     }
     el.hidden = false
     $('position').textContent = 'X ' + wrapCoordinate(p.x) + '  Y ' + wrapCoordinate(p.y)
-    const rects = brushRects(p.x, p.y, usesBrush() ? Number(size.value) : 1, wrap)
+    const rects = brushRects(p.x, p.y, usesBrush() ? Number(size.value) : 1, wrap, activeMirrors())
     cursorParts.forEach((part, i) => {
       part.hidden = !rects[i]
       if (part.hidden) return
@@ -138,8 +159,9 @@ export function attachCanvas(options: DrawingOptions) {
     if (tool === 'fill' && !erase) fill(frame, index, options.ink())
     else {
       const color = erase || tool === 'eraser' ? 0 : options.ink()
-      paintSegment(frame, last, p, Number(size.value), color, options.wrap())
-      if (options.wrap()) options.previewStroke()
+      const active = activeMirrors()
+      paintSegment(frame, last, p, Number(size.value), color, options.wrap(), active)
+      if (options.wrap() || active) options.previewStroke()
     }
     paint(canvas, [frame], colors)
     last = p
@@ -254,5 +276,11 @@ export function attachCanvas(options: DrawingOptions) {
       end()
     }
   }
-  return { draw, end, busy: () => pointer !== null, refreshCursor: () => cursor(cursorPoint) }
+  return {
+    draw,
+    end,
+    refreshCursor,
+    busy: () => pointer !== null,
+    previewingStroke: () => pointer !== null && (options.wrap() || !!activeMirrors()),
+  }
 }

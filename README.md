@@ -31,6 +31,12 @@ The browser keeps one autosaved project per origin. Generating, changing asset t
 
 Click **Timeline** or press **F** for frame tools. Flip or rotate the selected frame without changing its palette. Move the frame earlier or later, or reverse the entire sequence. Each action is one undo step. **Ping-pong loop** turns frames 1, 2, 3, 4 into 1, 2, 3, 4, 3, 2. The return frames are editable copies. Start with 3–13 frames to stay within the 24-frame limit.
 
+### Mirror strokes
+
+Use **Mirror** beside the brush size, on the second toolbar row on phones. Toggle **X** for left and right, **Y** for top and bottom, or both for four-way symmetry. Both start off. With both on, try a 1 px pencil on a blank frame at `(2, 3)`. The other marks land at `(45, 3)`, `(2, 44)` and `(45, 44)`, counting from zero at the top left.
+
+The dashed guides sit between pixels 23 and 24. The outlines show the exact pencil or eraser footprint, including even brush sizes and **Wrap edges**. Overlapping copies merge. Undo or redo affects the whole stroke on the current frame, and **Esc** cancels a drag. Fill and eyedropper work as usual. Switching frames or languages keeps the settings until reload. Guides and switches stay out of project files and exports.
+
 ### Paint across tile edges
 
 **Wrap edges** starts off. To try it, choose Tile, switch it on, select a 3 px pencil and paint at the top-left corner. The brush outline splits across all four corners. Drag past the right edge to continue from the left, or past both edges to continue from the opposite corner. Start each stroke on the canvas. The eraser and right-click erase to full transparency. With the canvas focused, arrow keys also wrap for the pencil and eraser.
@@ -61,6 +67,7 @@ Download both the sprite sheet and frame data for an engine import. Use nearest-
 | Action | Keys |
 | --- | --- |
 | Pencil, eraser, fill, eyedropper, hand | B, E, G, I, H |
+| Mirror left and right, top and bottom | X, Y |
 | Wrap edges | W |
 | Pixel grid, onion skin | Shift+G, O |
 | Frame tools | F |

@@ -191,6 +191,7 @@ for (const k of tools) $(k).onclick = () => chooseTool(k)
 select('size').onchange = () => {
   const n = select('size').value
   $('sizeLabel').textContent = n + ' px'
+  editor.refreshCursor()
   $('brushDot').style.width = $('brushDot').style.height = Number(n) + 4 + 'px'
 }
 function chooseColor(index: number) {
@@ -305,7 +306,7 @@ function tick(now: number) {
   const dt = 1000 / project.fps
   if (
     (playing || previewPlaying) &&
-    !(wrapEdges && editor.busy()) &&
+    !editor.previewingStroke() &&
     !document.hidden &&
     project.frames.length > 1 &&
     now - lastTick >= dt
@@ -552,7 +553,7 @@ document.addEventListener('keydown', (e) => {
         )?.[0] ?? (key === ' ' && !(e.target as HTMLElement).closest('button') ? 'play' : null))
   if (action) {
     e.preventDefault()
-    if (action !== 'wrapEdges' || !e.repeat) btn(action).click()
+    if (!e.repeat || !['wrapEdges', 'mirrorX', 'mirrorY'].includes(action)) btn(action).click()
   }
 })
 function openPanel(name: string) {

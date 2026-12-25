@@ -18,6 +18,8 @@ import {
   Download,
   Eraser,
   Film,
+  FlipHorizontal2,
+  FlipVertical2,
   FolderOpen,
   FileBox,
   Grid2x2,
@@ -64,6 +66,8 @@ const icons = {
   randomSeed: Dices,
   refresh: RefreshCw,
   brush: Pencil,
+  mirrorX: FlipVertical2,
+  mirrorY: FlipHorizontal2,
   eraser: Eraser,
   fill: PaintBucket,
   picker: Pipette,
@@ -122,6 +126,8 @@ export const shortcuts: Partial<Record<Key, string>> = {
   picker: 'I',
   hand: 'H',
   grid: 'Shift + G',
+  mirrorX: 'X',
+  mirrorY: 'Y',
   wrapEdges: 'W',
   onion: 'O',
   frameTools: 'F',
@@ -205,12 +211,24 @@ export function mount() {
       <div id="toolbar" data-aria="tools" role="group">
         ${tools.map((tool) => button(tool)).join('')}
         ${divider}
-        <label class="size select">
-          <i id="brushDot"></i><span id="sizeLabel"></span>${icon('down')}
-          <select id="size" data-label="size">
-            ${[1, 2, 3, 4, 5, 8].map((n) => `<option value="${n}">${n} px</option>`).join('')}
-          </select>
-        </label>
+        <div id="brushOptions">
+          <label class="size select">
+            <i id="brushDot"></i><span id="sizeLabel"></span>${icon('down')}
+            <select id="size" data-label="size">
+              ${[1, 2, 3, 4, 5, 8].map((n) => `<option value="${n}">${n} px</option>`).join('')}
+            </select>
+          </label>
+          ${divider}
+          <div id="mirrorTools" role="group" aria-labelledby="mirrorTitle" aria-describedby="mirrorHelp">
+            <span id="mirrorTitle" data-text="mirror"></span>
+            ${(['mirrorX', 'mirrorY'] as const)
+              .map(
+                (key) =>
+                  `<button id="${key}" class="icon-btn" aria-pressed="false" data-label="${key}" aria-keyshortcuts="${shortcuts[key]}">${icon(key)}</button>`,
+              )
+              .join('')}
+          </div>
+        </div>
         <div class="spacer"></div>
         <button id="mobileColor" data-label="palette"></button>
         ${button('undo')}${button('redo')}
@@ -220,6 +238,8 @@ export function mount() {
           <canvas id="ghost" aria-hidden="true"></canvas>
           <canvas id="canvas" width="${SIZE}" height="${SIZE}" tabindex="0" aria-describedby="canvasHelp"></canvas>
           <div id="lines" hidden></div>
+          <div id="mirrorAxisX" class="mirror-axis" aria-hidden="true" hidden></div>
+          <div id="mirrorAxisY" class="mirror-axis" aria-hidden="true" hidden></div>
           <div id="cursor" aria-hidden="true" hidden><span></span><span></span><span></span><span></span></div>
           <i></i><i></i><i></i><i></i>
         </div>
@@ -295,6 +315,7 @@ export function mount() {
         .join('')}</dl>
       <p data-text="canvasHelp"></p>
       <p data-text="wrapHelp"></p>
+      <p id="mirrorHelp" data-text="mirrorHelp"></p>
     </dialog>
     <div id="toast" role="status" aria-live="polite" hidden></div>
   `

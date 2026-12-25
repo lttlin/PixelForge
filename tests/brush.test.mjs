@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SIZE } from '../src/art.ts'
-import { paintSegment } from '../src/brush.ts'
+import { brushRects, paintSegment } from '../src/brush.ts'
 
 function frame(background = 0) {
   return new Uint8Array(SIZE * SIZE).fill(background)
@@ -165,4 +165,126 @@ test('all brush sizes preserve their anchor at every edge, including negative an
         )
       }
   }
+})
+
+const both = { x: true, y: true }
+const axes = [{ x: true, y: false }, { x: false, y: true }, both]
+
+test('reflection is between pixels 23 and 24, with independent axes and an unchanged ordinary pencil', () => {
+  const p = { x: 2, y: 3 }
+  for (const [mode, points] of [
+    [{ x: false, y: false }, [[2, 3]]],
+    [
+      axes[0],
+      [
+        [2, 3],
+        [45, 3],
+      ],
+    ],
+    [
+      axes[1],
+      [
+        [2, 3],
+        [2, 44],
+      ],
+    ],
+    [
+      both,
+      [
+        [2, 3],
+        [45, 3],
+        [2, 44],
+        [45, 44],
+      ],
+    ],
+  ]) {
+    const result = frame()
+    paintSegment(result, p, p, 1, 7, false, mode)
+    assert.deepEqual(result, expected(points))
+  }
+  const middle = expected([
+    [23, 23],
+    [24, 23],
+    [23, 24],
+    [24, 24],
+  ])
+  for (const [center, size] of [
+    [23, 1],
+    [24, 1],
+    [24, 2],
+  ]) {
+    const result = frame()
+    const point = { x: center, y: center }
+    paintSegment(result, point, point, size, 7, false, both)
+    assert.deepEqual(result, middle)
+  }
+})
+
+// Independent pixel-by-pixel reference, without the brush's interval arithmetic.
+function reflectPixels(pixels, mode) {
+  const mirrored = pixels.slice()
+  for (let i = 0; i < pixels.length; i++) {
+    if (!pixels[i]) continue
+    const x = i % SIZE,
+      y = Math.floor(i / SIZE)
+    const rx = SIZE - 1 - x,
+      ry = SIZE - 1 - y
+    if (mode.x) mirrored[y * SIZE + rx] = pixels[i]
+    if (mode.y) mirrored[ry * SIZE + x] = pixels[i]
+    if (mode.x && mode.y) mirrored[ry * SIZE + rx] = pixels[i]
+  }
+  return mirrored
+}
+
+test('cursor rectangles cover the exact mirrored stamp once at centers, clipped edges and wrapped seams', () => {
+  const centers = [-50, -2, 0, 1, 19, 23, 24, 25, 46, 47, 48, 97]
+  for (const mode of axes)
+    for (const wrap of [false, true])
+      for (const size of [1, 2, 3, 4, 5, 8]) {
+        for (const x of centers)
+          for (const y of centers) {
+            const base = frame()
+            const point = { x, y }
+            paintSegment(base, point, point, size, 7, wrap)
+            const rects = brushRects(x, y, size, wrap, mode)
+            assert.ok(rects.length <= 4, 'all fragments fit the cursor overlay')
+            const actual = frame()
+            for (const { left, right, top, bottom } of rects) {
+              assert.ok(
+                0 <= left && left < right && right <= SIZE && 0 <= top && top < bottom && bottom <= SIZE,
+              )
+              for (let j = top; j < bottom; j++)
+                for (let i = left; i < right; i++) actual[j * SIZE + i] += 7
+            }
+            assert.deepEqual(
+              actual,
+              reflectPixels(base, mode),
+              `stamp at (${x},${y}), size ${size}, wrap ${wrap}`,
+            )
+          }
+      }
+})
+
+test('fast oblique strokes reflect sampled pixels exactly, including rounding ties and crossed corners', () => {
+  for (const mode of axes)
+    for (const size of [1, 2, 5, 8])
+      for (const [from, to, wrap] of [
+        [{ x: 2, y: 3 }, { x: 10, y: 7 }, false],
+        [{ x: 46, y: 38 }, { x: 2, y: 16 }, false],
+        [{ x: 45, y: 44 }, { x: 56, y: 51 }, true],
+        [{ x: 2, y: 3 }, { x: -6, y: -13 }, true],
+      ]) {
+        const ordinary = frame()
+        paintSegment(ordinary, from, to, size, 7, wrap)
+        const reference = reflectPixels(ordinary, mode)
+        const result = frame()
+        paintSegment(result, from, to, size, 7, wrap, mode)
+        assert.deepEqual(result, reference)
+        const opaque = frame(21)
+        paintSegment(opaque, from, to, size, 0, wrap, mode)
+        assert.deepEqual(
+          opaque,
+          reference.map((n) => (n ? 0 : 21)),
+        )
+      }
 })

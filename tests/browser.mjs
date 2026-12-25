@@ -111,6 +111,12 @@ async function locales() {
     )
     for (const [key, value] of actual) assert.equal(value, dict[key])
     assert.equal(await page.getAttribute('#brush', 'aria-label'), dict.brush)
+    for (const axis of ['X', 'Y']) {
+      const id = 'mirror' + axis
+      assert.equal(await page.getAttribute('#' + id, 'aria-label'), dict[id])
+      assert.equal(await page.getAttribute('#' + id, 'aria-keyshortcuts'), axis)
+      assert.equal(await page.getAttribute('#' + id, 'title'), dict[id] + ' (' + axis + ')')
+    }
     assert.equal(await page.getAttribute('#wrapEdges', 'aria-label'), dict.wrapEdges)
     assert.equal(
       await page.getAttribute('#wrapEdges', 'title'),
@@ -124,7 +130,7 @@ async function locales() {
     await page.reload()
     await page.waitForSelector('#drawing[style]')
     assert.equal(await page.inputValue('#language'), locale)
-    for (const width of [1280, 965, 768, 681, 390, 375, 350, 320]) {
+    for (const width of [1280, 965, 768, 681, 561, 560, 390, 375, 350, 320]) {
       await page.setViewportSize({ width, height: width > 960 ? 760 : 844 })
       if (width <= 960) {
         for (const name of ['palette', 'preview', 'generator']) {
@@ -157,7 +163,7 @@ async function locales() {
   assert.equal(await page.inputValue('#language'), 'auto')
   await page.context().close()
   console.log(
-    '✓ Browser preference order, regional/script tags, fallback, six persisted manual choices, 8 widths × 6 locales',
+    '✓ Browser preference order, regional/script tags, fallback, six persisted manual choices, 10 widths × 6 locales',
   )
 }
 
@@ -641,6 +647,139 @@ async function wrappedDrawing() {
   )
 }
 
+async function mirroredDrawing() {
+  const page = await open({ reducedMotion: 'reduce' })
+  const mouse = page.mouse
+  const press = (key) => page.keyboard.press(key)
+  const canvas = page.locator('#canvas')
+  let box = await canvas.boundingBox()
+  const at = (x, y) => [box.x + ((x + 0.5) * box.width) / 48, box.y + ((y + 0.5) * box.height) / 48]
+  const checkAxes = async (x, y) => {
+    for (const [axis, active] of [
+      ['X', x],
+      ['Y', y],
+    ]) {
+      assert.equal(await page.getAttribute('#mirror' + axis, 'aria-pressed'), String(active))
+      assert.equal(await page.isVisible('#mirrorAxis' + axis), active)
+    }
+  }
+  await page.click('#addFrame')
+  const blank = await state(page)
+  const dots = structuredClone(blank)
+  for (const x of [2, 45]) for (const y of [3, 44]) dots.frames[1][48 * y + x] = 10
+  await checkAxes(false, false)
+  await page.click('#mirrorX')
+  await checkAxes(true, false)
+  // One fast move must leave matching steps on both sides of the vertical guide.
+  await mouse.move(...at(2, 3))
+  await mouse.down()
+  await mouse.move(...at(10, 7))
+  await mouse.up()
+  const slopes = structuredClone(blank)
+  for (const [i, y] of [3, 4, 4, 5, 5, 6, 6, 7, 7].entries()) {
+    for (const x of [2 + i, 45 - i]) slopes.frames[1][48 * y + x] = 10
+  }
+  assert.deepEqual(await state(page), slopes)
+  await press('Control+z')
+  await press('y')
+  await press('x')
+  await checkAxes(false, true)
+  await press('Enter')
+  const pair = structuredClone(blank)
+  for (const y of [3, 44]) pair.frames[1][48 * y + 2] = 10
+  assert.deepEqual(await state(page), pair)
+  await mouse.click(...at(2, 44), { button: 'right' })
+  assert.deepEqual(await state(page), blank)
+  await page.keyboard.down('x')
+  await page.keyboard.down('x')
+  await page.keyboard.up('x')
+  await page.selectOption('#language', 'zh-TW')
+  await checkAxes(true, true)
+  assert.deepEqual(await state(page), blank)
+
+  // The guides and all four live cursors use the zoomed canvas coordinates.
+  await page.click('#zoomIn')
+  box = await canvas.boundingBox()
+  assert.equal((await page.locator('#mirrorAxisX').boundingBox()).x, box.x + box.width / 2)
+  assert.equal((await page.locator('#mirrorAxisY').boundingBox()).y, box.y + box.height / 2)
+  await mouse.move(...at(2, 3))
+  assert.equal(await page.locator('#cursor span:visible').count(), 4)
+  await mouse.down()
+  assert.equal((await pixel(page, 45, 44, '#previewCanvas'))[3], 255)
+  await mouse.up()
+  assert.deepEqual(await state(page), dots)
+  await press('Control+z')
+  assert.deepEqual(await state(page), blank)
+  await press('Control+y')
+  await checkAxes(true, true)
+  assert.deepEqual(await state(page), dots)
+  await page.click('#grid')
+  assertPixels(PNG.sync.read((await take(page, 'single')).bytes), [dots.frames[1]], dots.colors)
+  assertPixels(PNG.sync.read((await take(page, 'sheet')).bytes), dots.frames, dots.colors)
+  assert.deepEqual(JSON.parse((await take(page, 'project')).bytes.toString()), dots)
+
+  // Mirroring must not spread fill between islands or change the sampled color.
+  await page.click('#fill')
+  await page.click('[data-color="16"]')
+  assert.equal(await page.locator('.mirror-axis:visible').count(), 0)
+  await mouse.click(...at(2, 3))
+  const filled = structuredClone(dots)
+  filled.frames[1][3 * 48 + 2] = 16
+  assert.deepEqual(await state(page), filled)
+  await page.click('#picker')
+  assert.equal(await page.locator('.mirror-axis:visible').count(), 0)
+  await mouse.click(...at(45, 44))
+  assert.equal(await page.getAttribute('[data-color="10"]', 'aria-pressed'), 'true')
+  await checkAxes(true, true)
+  assert.deepEqual(await state(page), filled)
+  await press('e')
+  await press('Enter')
+  assert.deepEqual(await state(page), blank)
+  await press('Control+z')
+  assert.deepEqual(await state(page), filled)
+  await press('Control+z')
+  await press('Control+z')
+  assert.deepEqual(await state(page), blank)
+
+  await page.click('#fit')
+  box = await canvas.boundingBox()
+  await press('b')
+  await press('w')
+  const crossEdge = async () => {
+    await mouse.move(...at(46, 12))
+    await mouse.down()
+    await mouse.move(...at(50, 12))
+  }
+  await crossEdge()
+  for (const key of ['x', 'y', 'w']) await press(key)
+  await checkAxes(true, true)
+  assert.equal((await pixel(page, 45, 35))[3], 255)
+  await press('Escape')
+  await mouse.up()
+  assert.equal((await pixel(page, 45, 35))[3], 0)
+  assert.deepEqual(await state(page), blank)
+  await press('Control+y')
+  assert.deepEqual(await state(page), dots)
+  await press('Control+z')
+  await crossEdge()
+  await press('Tab')
+  await mouse.move(...at(12, 8))
+  await mouse.up()
+  const wrapped = structuredClone(blank)
+  for (const x of [0, 1, 2, 45, 46, 47]) for (const y of [12, 35]) wrapped.frames[1][48 * y + x] = 10
+  assert.deepEqual(await state(page), wrapped)
+  await press('Control+z')
+  assert.deepEqual(await state(page), blank)
+  await press('Control+y')
+  assert.deepEqual(await state(page), wrapped)
+  await page.reload()
+  await page.waitForSelector('#drawing[style]')
+  await checkAxes(false, false)
+  assert.deepEqual(await state(page), wrapped)
+  await page.context().close()
+  console.log('✓ Mirrored pencil and eraser, zoom, exports, fill, picker, interrupted wrap and history')
+}
+
 async function interruptedStrokes() {
   const page = await open({ reducedMotion: 'reduce' })
   const canvas = page.locator('#canvas')
@@ -780,6 +919,19 @@ async function touch() {
   const box = await page.locator('#canvas').boundingBox()
   const pixelTap = (x, y) =>
     page.touchscreen.tap(box.x + (box.width * (x + 0.5)) / 48, box.y + (box.height * (y + 0.5)) / 48)
+  const blank = await state(page)
+  await page.tap('#mirrorX')
+  await page.tap('#mirrorY')
+  await page.selectOption('#size', '2')
+  await pixelTap(23, 23)
+  const center = structuredClone(blank)
+  for (const x of [22, 23, 24, 25]) for (const y of [22, 23, 24, 25]) center.frames[1][48 * y + x] = 10
+  assert.deepEqual(await state(page), center)
+  await page.tap('#undo')
+  assert.deepEqual(await state(page), blank)
+  await page.selectOption('#size', '1')
+  await page.tap('#mirrorX')
+  await page.tap('#mirrorY')
   await pixelTap(47, 47)
   assert.equal((await state(page)).frames[1][48 * 48 - 1], 10)
   await page.tap('#eraser')
@@ -808,7 +960,7 @@ async function touch() {
   await checkLayout(page, 'ko')
   await page.context().close()
   console.log(
-    '✓ Touch at bottom-right pixel at 2× density, bucket, eyedropper, palette, language switch',
+    '✓ Touch at 2× density, mirror controls, center and corner, bucket, eyedropper, palette, language switch',
   )
 }
 
@@ -820,6 +972,7 @@ try {
   await desktop()
   await sheets()
   await wrappedDrawing()
+  await mirroredDrawing()
   await interruptedStrokes()
   await touch()
   await locales()
