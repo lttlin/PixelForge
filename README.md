@@ -4,6 +4,13 @@
 
 ![SprigFrames showing a green oak, six animation frames, generator controls and a 24-color palette](docs/editor.png)
 
+<details>
+<summary>View the worked example</summary>
+
+![A grass tile before and after shifting four pixels to the right and up, with a tiled preview](docs/practice.png)
+
+</details>
+
 ## Six frames of wind
 
 Start with the oak tree at seed **4820**. Leave the trunk alone. Move a few bright leaves in the middle frames, then watch the preview loop. The previous frame stays visible if you turn on onion skin.
@@ -23,6 +30,14 @@ For a different exercise, open a ground tile and paint across the edge with **Wr
 The browser keeps one autosaved project per origin. Generating, changing asset type and opening files replace the current work and can be undone. The most recent 64 changes stay in memory until reload. Download a project before clearing site data or moving between browsers.
 
 Click **Timeline** or press **F** for frame tools. Flip or rotate the selected frame without changing its palette. Move the frame earlier or later, or reverse the entire sequence. Each action is one undo step. **Ping-pong loop** turns frames 1, 2, 3, 4 into 1, 2, 3, 4, 3, 2. The return frames are editable copies. Start with 3–13 frames to stay within the 24-frame limit.
+
+### Shift pixels
+
+Open **Timeline → Shift pixels** or press **M**. Use the arrow buttons or arrow keys to move by 1–48 pixels per step. X increases to the right and Y increases downward. While editing the step field, arrow keys move the text cursor. Tab out to resume shifting. The center button resets both offsets.
+
+Start with **Current frame** for a single pose or choose **All frames** to move the animation as a unit. Compare the original and preview, browse the frames with the arrows between them, or toggle **3 × 3** to check tile seams. **Wrap around** is the default. **Transparent fill** shows how many opaque pixels would be cropped. Moving back before applying restores them.
+
+Try the tile at seed **3360**. Select all six frames, set the step to **4**, then move right and up once each. With wrapping, the first frame’s pixel at `(45, 4)` lands at `(1, 0)`. With transparent fill, that spot is empty and 2,208 opaque pixels would be cropped across the six frames. **Apply shift** records one undo step. **Cancel** or **Esc** discards the preview. The palette, frame selection, playback order and FPS stay intact.
 
 ### Replace a color index
 
@@ -73,6 +88,7 @@ Download both the sprite sheet and frame data for an engine import. Use nearest-
 | Pixel grid, onion skin | Shift+G, O |
 | Replace color index | C |
 | Frame tools | F |
+| Shift pixels | M, then arrow keys |
 | Flip horizontally or vertically | Shift+H or Shift+V |
 | Rotate right or left by 90° | R or Shift+R |
 | Previous or next frame | [ or ] |

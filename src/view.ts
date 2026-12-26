@@ -3,6 +3,9 @@ import {
   ArrowRightLeft,
   Replace,
   ArrowUpDown,
+  Move,
+  MoveUp,
+  MoveDown,
   MoveLeft,
   MoveRight,
   RotateCw,
@@ -81,6 +84,14 @@ const icons = {
   fit: Scan,
   timeline: Film,
   frameTools: Film,
+  shiftPixels: Move,
+  shiftLeft: MoveLeft,
+  shiftRight: MoveRight,
+  shiftUp: MoveUp,
+  shiftDown: MoveDown,
+  shiftReset: RotateCcw,
+  shiftLess: Minus,
+  shiftMore: Plus,
   flipX: ArrowLeftRight,
   flipY: ArrowUpDown,
   earlier: MoveLeft,
@@ -133,6 +144,7 @@ export const shortcuts: Partial<Record<Key, string>> = {
   wrapEdges: 'W',
   onion: 'O',
   frameTools: 'F',
+  shiftPixels: 'M',
   replaceColor: 'C',
   flipX: 'Shift + H',
   flipY: 'Shift + V',
@@ -358,9 +370,62 @@ export function mount() {
         <button class="icon-btn" data-label="close" id="frameClose">${icon('close')}</button>
       </div>
       <div class="frame-actions">
+        <button id="shiftPixels" data-label="shiftPixels" aria-haspopup="dialog" aria-controls="shiftDialog" aria-keyshortcuts="M">
+          ${icon('shiftPixels')}${label('shiftPixels')}<kbd>M</kbd>
+        </button>
         ${frameActions.map((action) => `<button id="${action}" data-label="${action}">${icon(action)}${label(action)}</button>`).join('')}
       </div>
       <p id="pingHint" data-text="pingHint"></p>
+    </dialog>
+    <dialog id="shiftDialog" aria-labelledby="shiftHeading">
+      <div class="row">
+        <h2 id="shiftHeading">${icon('shiftPixels')}${label('shiftPixels')}</h2>
+        <button id="shiftClose" class="icon-btn" data-label="close">${icon('close')}</button>
+      </div>
+      <div class="shift-choice" id="shiftScope" role="group" data-aria="shiftScope">
+        <button id="shiftCurrent">${label('single')}<b id="shiftFrame"></b></button>
+        <button id="shiftAll">${label('allFrames')}<b id="shiftTotal"></b></button>
+      </div>
+      <div class="shift-preview">
+        <div><canvas class="checker" id="shiftBefore" data-aria="shiftOriginal" role="img"></canvas>${label('shiftOriginal')}</div>
+        <div class="shift-navigation">
+          <span id="shiftPreviewFrame" aria-live="polite"></span>
+          <div id="shiftBrowse">
+            <button id="shiftPrevious" class="icon-btn" data-label="previous">${icon('previous')}</button>
+            <button id="shiftNext" class="icon-btn" data-label="next">${icon('next')}</button>
+          </div>
+          <button id="shiftTile" data-label="tilePreview" aria-pressed="false">${icon('tilePreview')}3 × 3</button>
+        </div>
+        <div><canvas class="checker" id="shiftAfter" data-aria="preview" role="img"></canvas>${label('preview')}</div>
+      </div>
+      <div class="shift-choice" id="shiftEdges" role="group" data-aria="shiftEdges">
+        <button id="shiftWrap">${label('shiftWrap')}</button>
+        <button id="shiftTransparent">${label('shiftTransparent')}</button>
+      </div>
+      <div class="shift-controls">
+        <div id="shiftPad" role="group" data-aria="shiftPixels">
+          ${button('shiftUp')}${button('shiftLeft')}${button('shiftReset')}${button('shiftRight')}${button('shiftDown')}
+        </div>
+        <div class="shift-settings">
+          <label for="shiftStep">${label('shiftStep')}</label>
+          <div class="shift-stepper">
+            ${button('shiftLess')}
+            <input id="shiftStep" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="1" aria-describedby="shiftHint">
+            ${button('shiftMore')}
+          </div>
+          <div id="shiftOffset" aria-live="polite" aria-atomic="true">
+            <span id="shiftX"></span><span id="shiftY"></span>
+          </div>
+        </div>
+      </div>
+      <div role="status" aria-atomic="true">
+        <div id="shiftAffected"></div>
+        <p id="shiftHint"></p>
+      </div>
+      <div class="shift-actions">
+        <button id="shiftCancel">${label('cancel')}</button>
+        <button id="shiftApply" class="primary" disabled aria-describedby="shiftAffected shiftHint">${label('shiftApply')}</button>
+      </div>
     </dialog>
     <dialog id="help">
       <div class="row">${title('shortcuts')}${button('close')}</div>

@@ -22,6 +22,7 @@ import { openSheet, SheetError } from './sheet.ts'
 import { $, all, exportsList, icon, mount, shortcuts, tools, type Tool } from './view.ts'
 import { attachCanvas } from './canvas.ts'
 import { attachReplace } from './replace.ts'
+import { attachShift } from './shiftDialog.ts'
 
 mount()
 const WORK = 'pixelforge.project.v1',
@@ -237,16 +238,31 @@ input('hex').onkeydown = (e) => {
 }
 input('color').onchange = () => recolor(input('color').value)
 
+const frameDialog = $<HTMLDialogElement>('frameDialog')
+function preparePreview() {
+  if (frameDialog.open) {
+    frameDialog.close()
+    $('frameTools').focus({ preventScroll: true })
+  }
+  editor.end()
+  pause()
+  menu(false)
+  $('toast').hidden = true
+}
+const shift = attachShift({
+  project: () => project,
+  t,
+  beforeOpen: preparePreview,
+  apply(frames) {
+    change(() => (project.frames = frames))
+    if (saved) notify('shiftDone')
+  },
+})
 const replacement = attachReplace({
   project: () => project,
   ink: () => ink,
   t,
-  beforeOpen() {
-    editor.end()
-    pause()
-    menu(false)
-    $('toast').hidden = true
-  },
+  beforeOpen: preparePreview,
   apply(frames) {
     change(() => (project.frames = frames))
     if (saved) notify('replaceDone')
@@ -435,6 +451,7 @@ function localize() {
   $('toast').hidden = true
   render(true)
   if (replacement.dialog.open) replacement.refresh()
+  if (shift.dialog.open) shift.refresh()
 }
 function refreshLanguage() {
   const next = currentLanguage()
@@ -501,6 +518,7 @@ input('projectFile').onchange = async () => {
   const isPng = file.type === 'image/png' || /\.png$/i.test(file.name)
   btn('openProject').disabled = true
   btn('replaceColor').disabled = true
+  btn('shiftPixels').disabled = true
   try {
     if (!isPng && file.size > 300000) throw new Error('projectError')
     const imported = isPng ? await openSheet(file, project) : readProject(await file.text())
@@ -517,9 +535,9 @@ input('projectFile').onchange = async () => {
   } finally {
     btn('openProject').disabled = false
     btn('replaceColor').disabled = false
+    btn('shiftPixels').disabled = false
   }
 }
-const frameDialog = $<HTMLDialogElement>('frameDialog')
 $('frameTools').onclick = () => {
   editor.end()
   pause()
@@ -544,6 +562,7 @@ help.onclick = (e) => {
   if (e.target === help) help.close()
 }
 document.addEventListener('keydown', (e) => {
+  if (shift.dialog.open) return shift.onKeyDown(e)
   if (e.key === 'Escape' && !$('exportMenu').hidden) {
     menu(false)
     $('export').focus()
@@ -551,12 +570,12 @@ document.addEventListener('keydown', (e) => {
   }
   if (
     replacement.dialog.open ||
-    frameDialog.open ||
     help.open ||
     e.isComposing ||
     editor.busy() ||
     e.altKey ||
-    (e.target as HTMLElement).matches('input,select')
+    (e.target as HTMLElement).isContentEditable ||
+    (e.target as HTMLElement).matches('input,select,textarea')
   )
     return
   const key = e.key.toLowerCase()
@@ -572,6 +591,7 @@ document.addEventListener('keydown', (e) => {
       : (Object.entries(shortcuts).find(
           ([, v]) => v === (e.shiftKey ? 'Shift + ' : '') + key.toUpperCase(),
         )?.[0] ?? (key === ' ' && !(e.target as HTMLElement).closest('button') ? 'play' : null))
+  if (frameDialog.open && action !== 'shiftPixels') return
   if (action) {
     e.preventDefault()
     if (!e.repeat || !['wrapEdges', 'mirrorX', 'mirrorY'].includes(action)) btn(action).click()
